@@ -2,6 +2,8 @@
 # Used by tools/asc_listing.py. Limits: subtitle 30, promo 170, keywords 100 bytes.
 NAME = "DUSTBLOOM: Island Bloom"
 SUPPORT_URL = "https://github.com/BaturinIgor/dustbloom/issues"
+# developer site: AdMob checks app-ads.txt here
+MARKETING_URL = "https://baturinigor.github.io"
 PRIVACY_URL = "https://github.com/BaturinIgor/dustbloom/blob/main/PRIVACY.md"
 COPYRIGHT = "2026 DUSTBLOOM"
 
