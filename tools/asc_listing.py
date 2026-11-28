@@ -155,7 +155,8 @@ def main():
     have = {l["attributes"]["locale"]: l for l in c.all(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")} if vid != "DRY" else {}
     for lang, loc in listing.ASC_LOCALE.items():
         d = listing.L[lang]
-        at = {"description": d["desc"], "keywords": d["keywords"], "promotionalText": d["promo"], "supportUrl": listing.SUPPORT_URL}
+        at = {"description": d["desc"], "keywords": d["keywords"], "promotionalText": d["promo"], "supportUrl": listing.SUPPORT_URL,
+              "marketingUrl": listing.MARKETING_URL}
         if loc in have:
             lid = have[loc]["id"]
             soft(c, "PATCH", f"/v1/appStoreVersionLocalizations/{lid}", {"data": {"type": "appStoreVersionLocalizations", "id": lid, "attributes": at}})
