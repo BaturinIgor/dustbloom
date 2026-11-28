@@ -1855,6 +1855,7 @@ def folk():
     puzzle_tiles()
     automation()
     content3()
+    league_badges()
 
 
 # ---------------------------------------------------------------- automation: garden huts (plot + 3 levels), teleport stones
@@ -2000,6 +2001,27 @@ def content3():
     for n in ('rope', 'pie', 'fish_pie', 'ring', 'crown'):   # plank: the original item() icon
         item3(n)
     sawmill(); bakery(); jeweler()
+
+
+# ---------------------------------------------------------------- weekly league badges: bronze, silver, gold, diamond
+def league_badges():
+    tones = [('#8a4f2a', '#c47a45', '#eaa874'), ('#7c8597', '#b9c2d3', '#f0f4fa'),
+             ('#c78a1c', '#ffd040', '#fff2a0'), ('#2a62d4', '#47b6ff', '#aef0ff')]
+    for i, (d, m, l) in enumerate(tones):
+        cv = Canvas(18, 22)
+        # ribbon: two straps meeting behind the medal
+        for y in range(1, 10):
+            cv.rect(3 + y // 2, y, 6 + y // 2, y, 'berry_d' if y % 3 == 0 else 'berry')
+            cv.rect(11 - y // 2, y, 14 - y // 2, y, 'gem_d' if y % 3 == 0 else 'gem')
+        cv.disc(9, 14.5, 6.6, 6.6, d); cv.disc(9, 14.5, 5.4, 5.4, m); cv.disc(7.5, 12.5, 2, 1.6, l)
+        if i < 3:
+            for k in range(i + 1):
+                cv.disc(9 - i * 1.6 + k * 3.2, 15.5, 1.1, 1.1, l if i else '#fff4e0')
+        else:
+            cv.rect(8, 11, 9, 18, 'white'); cv.rect(6, 14, 11, 15, 'white')
+        cv.outline('ink')
+        sprite('bloom_league_%d' % i, cv)
+
 
 
 if __name__ == '__main__':

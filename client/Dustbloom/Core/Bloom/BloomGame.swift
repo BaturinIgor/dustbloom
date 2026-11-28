@@ -118,6 +118,19 @@ struct BloomSave: Codable {
     // automation (BloomAutomation.swift)
     var huts: [String: HutState] = [:]     // island id -> garden hut
     var autoCraft: [String] = []           // building kinds that re-queue on their own
+    // daily challenge and weekly league (BloomChallenge.swift), days and weeks in UTC
+    var chDay: String?
+    var chTries = 0
+    var chBest = 0
+    var chAd = false
+    var chBestEver = 0
+    var weekKey: String?
+    var weekPoints = 0
+    var weekDays: [String: Int] = [:]
+    var lastWeek: String?
+    var lastWeekPoints = 0
+    var leagueClaimed: String?
+    var leagueRank: Int?
 
     init() {}
 
@@ -187,6 +200,18 @@ struct BloomSave: Codable {
         passDewDay = try c.decodeIfPresent(String.self, forKey: .passDewDay)
         huts = try c.decodeIfPresent([String: HutState].self, forKey: .huts) ?? [:]
         autoCraft = try c.decodeIfPresent([String].self, forKey: .autoCraft) ?? []
+        chDay = try c.decodeIfPresent(String.self, forKey: .chDay)
+        chTries = try c.decodeIfPresent(Int.self, forKey: .chTries) ?? 0
+        chBest = try c.decodeIfPresent(Int.self, forKey: .chBest) ?? 0
+        chAd = try c.decodeIfPresent(Bool.self, forKey: .chAd) ?? false
+        chBestEver = try c.decodeIfPresent(Int.self, forKey: .chBestEver) ?? 0
+        weekKey = try c.decodeIfPresent(String.self, forKey: .weekKey)
+        weekPoints = try c.decodeIfPresent(Int.self, forKey: .weekPoints) ?? 0
+        weekDays = try c.decodeIfPresent([String: Int].self, forKey: .weekDays) ?? [:]
+        lastWeek = try c.decodeIfPresent(String.self, forKey: .lastWeek)
+        lastWeekPoints = try c.decodeIfPresent(Int.self, forKey: .lastWeekPoints) ?? 0
+        leagueClaimed = try c.decodeIfPresent(String.self, forKey: .leagueClaimed)
+        leagueRank = try c.decodeIfPresent(Int.self, forKey: .leagueRank)
     }
 }
 
@@ -210,6 +235,7 @@ enum BloomPanel: Equatable {
     case decor
     case hut(Int)
     case teleport(Int)
+    case challenge
 }
 
 struct BloomToast: Identifiable, Equatable {
@@ -277,6 +303,11 @@ final class BloomGame: ObservableObject {
     var onRevive: ((Bool) -> Void)?
     var onHutChanged: ((Int) -> Void)?
     var onTeleport: ((Int) -> Void)?
+    /// Daily challenge run (BloomChallenge.swift): live score, last result card, rank in this week's board.
+    @Published var challenge: ChallengeLive?
+    @Published var challengeResult: ChallengeResult?
+    @Published var challengeRank: Int?
+    var onStartChallenge: (() -> Void)?
     @Published var inDungeon = false
     var onBuildingPlaced: ((PlacedBuilding) -> Void)?
     var onCrafted: ((BuildKind, BItem, Bool) -> Void)?
