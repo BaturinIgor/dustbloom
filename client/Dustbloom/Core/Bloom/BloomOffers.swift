@@ -63,6 +63,7 @@ enum BloomOffers {
     }
 
     static let pets: [PetDef] = [
+        PetDef(id: "hog", title: "Ёжик", gems: nil, source: "Уровень 4"),
         PetDef(id: "fox", title: "Лисёнок", gems: 800, source: ""),
         PetDef(id: "bee", title: "Шмелик", gems: nil, source: "Друг острова"),
         PetDef(id: "owl", title: "Совушка", gems: nil, source: "Набор 20 уровня"),
