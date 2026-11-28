@@ -1004,6 +1004,7 @@ final class BloomScene: SKScene {
     // MARK: - biome ambience: weather particles and music follow the island under the hero
 
     private var biomeIsland = -2
+    private var musicDwell: TimeInterval = 0
     private var ambientTimer: TimeInterval = 0
     private var ambientCount = 0
 
@@ -1011,7 +1012,15 @@ final class BloomScene: SKScene {
         let id = cellIsland[Cell(x: Int(floor(heroPos.x / T)), y: Int(floor(heroPos.y / T)))] ?? biomeIsland
         if id != biomeIsland {
             biomeIsland = id
-            if !demo { Music.play(Music.track(forIsland: id)) }
+            musicDwell = 0
+        }
+        // the tune changes only after a moment on the new island, so running along a border never flips it back and forth
+        if musicDwell >= 0 {
+            musicDwell += dt
+            if musicDwell > 1.2 {
+                musicDwell = -1
+                if !demo { Music.play(Music.track(forIsland: id)) }
+            }
         }
         guard game.owned.contains(id) else { return }
         let rate: TimeInterval

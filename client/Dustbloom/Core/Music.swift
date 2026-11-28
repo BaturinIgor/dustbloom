@@ -20,6 +20,7 @@ enum Music {
     /// player call runs on `q`; only the choice of track stays on the main actor.
     nonisolated private static let q = DispatchQueue(label: "dustbloom.music", qos: .userInitiated)
     nonisolated(unsafe) private static var players: [Track: AVAudioPlayer] = [:]  // touched only on `q`
+    nonisolated(unsafe) private static var playing: Track?                       // touched only on `q`
     private static var current: Track?
     private static var wanted: Track?
 
@@ -44,6 +45,7 @@ enum Music {
         current = t
         let level = level
         q.async {
+            playing = t
             // another app is playing its own music: stay quiet
             if AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint { return }
             if players[t] == nil, let url = Bundle.main.url(forResource: "music_\(t.rawValue)", withExtension: "m4a"),
@@ -53,12 +55,19 @@ enum Music {
                 players[t] = p
             }
             guard let p = players[t] else { return }
+            // the old tune fades out first and the new one comes in under its tail, so two
+            // melodies never play loudly at once (no muddle of keys and tempos)
+            var delay = 0.0
+            if let old, old != t, let o = players[old], o.isPlaying {
+                o.setVolume(0, fadeDuration: 1.2)
+                q.asyncAfter(deadline: .now() + 1.3) { if o.volume < 0.01 { o.pause() } }
+                delay = 0.7
+            }
             p.volume = 0
-            if !p.isPlaying { p.currentTime = 0; p.play() }
-            p.setVolume(level, fadeDuration: 2.0)
-            if let old, old != t, let o = players[old] {
-                o.setVolume(0, fadeDuration: 2.0)
-                q.asyncAfter(deadline: .now() + 2.1) { if o.volume < 0.01 { o.pause() } }
+            q.asyncAfter(deadline: .now() + delay) {
+                guard playing == t else { return }
+                if !p.isPlaying { p.currentTime = 0; p.play() }
+                p.setVolume(level, fadeDuration: 2.2)
             }
         }
     }
