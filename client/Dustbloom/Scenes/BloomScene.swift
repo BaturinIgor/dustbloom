@@ -243,6 +243,8 @@ final class BloomScene: SKScene {
         game.onHutChanged = { [weak self] i in self?.refreshHut(i, pop: true) }
         game.onTeleport = { [weak self] i in self?.teleport(to: i) }
         game.onStartChallenge = { [weak self] in self?.startChallengeRun() }
+        game.onLevelGift = { [weak self] in self?.celebrate(big: true) }
+        game.onMastery = { [weak self] in self?.celebrate(big: false) }
         refreshPet()
         for c in game.helpers { addHelper(c, animated: false) }
         if game.isFounder { addHelper("gold", animated: false) }
@@ -611,6 +613,7 @@ final class BloomScene: SKScene {
 
     private func bloom(_ id: Int) {
         happeningMeter += 8
+        run(.sequence([.wait(forDuration: 0.8), .run { [weak self] in self?.coinRain() }]))
         run(.sequence([.wait(forDuration: 1.6), .run { [weak self] in self?.placeCaves(); self?.placeFolk() }]))
         guard let dust = islandNodes[id] else { return }
         // wave starts at the bridge the hero is next to
@@ -1716,6 +1719,8 @@ final class BloomScene: SKScene {
         let free = cells(of: id).filter { freeCell($0) && hypot(basePoint($0).x - heroPos.x, basePoint($0).y - heroPos.y) > 20 }
         guard let c = free.randomElement() else { return }
         spawn(randomKind(id), at: c, island: id, delay: 0)
+        // now and then a golden one grows back on its own: a little jackpot to spot
+        if Double.random(in: 0..<1) < 0.012, let r = res[c], r.kind != .pond { makeGolden(r) }
         for _ in 0..<4 { petal(at: basePoint(c)) }
         flowerTimer += 1
         if flowerTimer >= 4, let f = cells(of: id).filter(freeCell).randomElement() {
@@ -1966,6 +1971,12 @@ final class BloomScene: SKScene {
             .sorted { hypot($0.node.position.x - heroPos.x, $0.node.position.y - heroPos.y) <
                       hypot($1.node.position.x - heroPos.x, $1.node.position.y - heroPos.y) }
         guard let r = near.first(where: { !underHUD($0.node.position) }) ?? near.first else { coinRain(); return }
+        makeGolden(r)
+        game.showToast(BloomToast(title: tr("Золотая находка"), subtitle: tr("Разбей сияющий ресурс: добыча ×5")))
+    }
+
+    /// A golden one: sparkles, and its drops are worth five times as much.
+    private func makeGolden(_ r: Res) {
         r.golden = true
         r.node.run(.colorize(with: Self.goldTint, colorBlendFactor: 0.55, duration: 0.3))
         let p = r.node.position
@@ -1975,7 +1986,6 @@ final class BloomScene: SKScene {
         }, .wait(forDuration: 0.18)])), withKey: "glow")
         for _ in 0..<12 { spark(at: CGPoint(x: p.x, y: p.y + 8), spread: 18, gold: true) }
         Sfx.play(.sparkle, volume: 0.7)
-        game.showToast(BloomToast(title: tr("Золотая находка"), subtitle: tr("Разбей сияющий ресурс: добыча ×5")))
     }
 
     /// Coins rain down around the hero for a few seconds; they land as normal drops.
@@ -3456,6 +3466,28 @@ final class BloomScene: SKScene {
         buzz(heavy)
         emit(nil, max(6, r.coins / 4), from: mid, maxPieces: 8, spread: 20)
         game.showToast(BloomToast(title: tr("Загадка решена!"), subtitle: tr("+%@ монет, +%@ росинок", r.coins, r.gems)))
+    }
+
+    /// Level-up gift taken (big) or a mastery level reached: a burst of confetti around the hero.
+    private func celebrate(big: Bool) {
+        let colors: [UIColor] = [UIColor(red: 1, green: 0.82, blue: 0.25, alpha: 1), UIColor(red: 1, green: 0.45, blue: 0.5, alpha: 1),
+                                 UIColor(red: 0.45, green: 0.75, blue: 1, alpha: 1), UIColor(red: 0.55, green: 0.9, blue: 0.45, alpha: 1)]
+        let n = big ? 36 : 16
+        for i in 0..<n {
+            let c = SKSpriteNode(color: colors[i % colors.count], size: CGSize(width: 2, height: 3))
+            c.position = CGPoint(x: heroPos.x, y: heroPos.y + 14)
+            c.zPosition = 3100
+            c.zRotation = CGFloat.random(in: 0...(2 * .pi))
+            world.addChild(c)
+            let a = CGFloat.random(in: 0.3...(.pi - 0.3)), v = CGFloat.random(in: big ? 40...80 : 25...50)
+            let dx = cos(a) * v, dy = sin(a) * v
+            c.run(.sequence([
+                .group([.moveBy(x: dx, y: dy, duration: 0.35), .rotate(byAngle: 6, duration: 0.9)]),
+                .group([.moveBy(x: dx * 0.2, y: -40, duration: 0.8), .fadeOut(withDuration: 0.8)]),
+                .removeFromParent()]))
+        }
+        for _ in 0..<(big ? 14 : 6) { spark(at: CGPoint(x: heroPos.x, y: heroPos.y + 12), spread: 24, gold: true) }
+        if big { shake(2.5); buzz(heavy); coinRain() } else { buzz(medium) }
     }
 
     // MARK: - daily challenge: a seeded arena, 2 minutes, points instead of loot (BloomChallenge.swift)

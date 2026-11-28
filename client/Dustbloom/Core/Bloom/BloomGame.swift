@@ -131,6 +131,10 @@ struct BloomSave: Codable {
     var lastWeekPoints = 0
     var leagueClaimed: String?
     var leagueRank: Int?
+    // streak of days played (BloomDopamine.swift)
+    var streak = 0
+    var streakDay: String?
+    var bestStreak = 0
 
     init() {}
 
@@ -212,6 +216,9 @@ struct BloomSave: Codable {
         lastWeekPoints = try c.decodeIfPresent(Int.self, forKey: .lastWeekPoints) ?? 0
         leagueClaimed = try c.decodeIfPresent(String.self, forKey: .leagueClaimed)
         leagueRank = try c.decodeIfPresent(Int.self, forKey: .leagueRank)
+        streak = try c.decodeIfPresent(Int.self, forKey: .streak) ?? 0
+        streakDay = try c.decodeIfPresent(String.self, forKey: .streakDay)
+        bestStreak = try c.decodeIfPresent(Int.self, forKey: .bestStreak) ?? 0
     }
 }
 
@@ -236,6 +243,7 @@ enum BloomPanel: Equatable {
     case hut(Int)
     case teleport(Int)
     case challenge
+    case mastery
 }
 
 struct BloomToast: Identifiable, Equatable {
@@ -308,6 +316,11 @@ final class BloomGame: ObservableObject {
     @Published var challengeResult: ChallengeResult?
     @Published var challengeRank: Int?
     var onStartChallenge: (() -> Void)?
+    /// Dopamine (BloomDopamine.swift): level-up gift card, notification ask card, scene celebrations.
+    @Published var levelGift: Int?
+    @Published var askNotify = false
+    var onLevelGift: (() -> Void)?
+    var onMastery: (() -> Void)?
     @Published var inDungeon = false
     var onBuildingPlaced: ((PlacedBuilding) -> Void)?
     var onCrafted: ((BuildKind, BItem, Bool) -> Void)?
@@ -433,6 +446,8 @@ final class BloomGame: ObservableObject {
         let extra = eternalBonus("loot")
         if extra > 0 { out = out.map { ($0.0, $0.1 + (Double.random(in: 0..<1) < extra ? 1 : 0)) } }
         if passActive { out = out.map { ($0.0, $0.1 + (Double.random(in: 0..<1) < BloomBalance.shared.shop.passDrop ? 1 : 0)) } }
+        let mastery = masteryChance(k)
+        if mastery > 0 { out = out.map { ($0.0, $0.1 + (Double.random(in: 0..<1) < mastery ? 1 : 0)) } }
         if eventIs("festival") { out = out.map { ($0.0, $0.1 + (Double.random(in: 0..<1) < 0.25 ? 1 : 0)) } }
         return out
     }
@@ -462,7 +477,8 @@ final class BloomGame: ObservableObject {
         if let l = up, l == 10 || l == 20 { triggerOffer(l == 10 ? "level10" : "level20") }
         if let l = up {
             Analytics.shared.track("bloom_level", ["level": l, "minutes": playMinutes])
-            showToast(BloomToast(title: tr("Уровень %@!", l), subtitle: BloomContent.levelUnlockText[l] ?? tr("Новое очко таланта")))
+            // a gift card instead of a toast; what the level opens is on the card too
+            levelGift = l
             Sfx.play(.levelUp)
         }
         return up
@@ -661,6 +677,7 @@ final class BloomGame: ObservableObject {
         case .pond: key = "gather.pond"
         }
         bump(key)
+        checkMastery(k)
     }
 
     func stat(_ key: String) -> Int {

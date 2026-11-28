@@ -1856,6 +1856,7 @@ def folk():
     automation()
     content3()
     league_badges()
+    flame_icon()
 
 
 # ---------------------------------------------------------------- automation: garden huts (plot + 3 levels), teleport stones
@@ -2022,6 +2023,15 @@ def league_badges():
         cv.outline('ink')
         sprite('bloom_league_%d' % i, cv)
 
+
+
+def flame_icon():
+    cv = Canvas(14, 16)
+    cv.disc(7, 10, 5.4, 5.2, 'fire0'); cv.rect(6, 2, 7, 6, 'fire0'); cv.put(5, 4, 'fire0'); cv.put(9, 5, 'fire0')
+    cv.disc(7, 11, 3.8, 3.8, 'fire1'); cv.rect(7, 5, 7, 8, 'fire1')
+    cv.disc(7, 12, 2.2, 2.4, 'fire2'); cv.put(6, 11, 'white')
+    cv.outline('ink')
+    sprite('bloom_ui_flame', cv)
 
 
 if __name__ == '__main__':
