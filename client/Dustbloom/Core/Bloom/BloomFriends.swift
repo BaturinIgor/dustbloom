@@ -1,0 +1,180 @@
+import CloudKit
+import Foundation
+import GameKit
+
+/// Neighbours: other players' islands through iCloud's public database (Apple's, no server of ours).
+/// Each player publishes a small snapshot of the island; others can look, like it and send a daily gift.
+/// Names are Game Center nicknames only, so there is no free text to moderate.
+/// Schema and indexes: client/cloudkit/schema.ckdb (import once with cktool).
+struct Neighbor: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let level: Int
+    let islands: Int
+    let buildings: Int
+    let huts: Int
+    let springs: Int
+    let skin: String?
+    let decor: [String]
+}
+
+@MainActor
+final class BloomFriends: ObservableObject {
+    static let shared = BloomFriends()
+    static let containerID = "iCloud.game.dustbloom.app"
+    static let likesPerDay = 10
+    static let giftsPerDay = 3
+
+    @Published private(set) var neighbors: [Neighbor] = []
+    @Published private(set) var loading = false
+    @Published private(set) var failed = false
+    @Published private(set) var myLikes = 0
+
+    private var db: CKDatabase { CKContainer(identifier: Self.containerID).publicCloudDatabase }
+    private let ud = UserDefaults.standard
+
+    /// This install's island id (one per device; a new spring keeps it).
+    var myID: String {
+        if let id = ud.string(forKey: "dustbloom.islandID") { return id }
+        let id = "isl-" + UUID().uuidString.lowercased()
+        ud.set(id, forKey: "dustbloom.islandID")
+        return id
+    }
+
+    private var today: String { BloomChallenge.dayKey() }
+    private func used(_ what: String) -> [String] {
+        ud.string(forKey: "dustbloom.\(what).day") == today ? (ud.stringArray(forKey: "dustbloom.\(what)") ?? []) : []
+    }
+    private func markUsed(_ what: String, _ id: String) {
+        var l = used(what)
+        l.append(id)
+        ud.set(today, forKey: "dustbloom.\(what).day")
+        ud.set(l, forKey: "dustbloom.\(what)")
+    }
+    func liked(_ n: Neighbor) -> Bool { (ud.stringArray(forKey: "dustbloom.likedEver") ?? []).contains(n.id) }
+    func gifted(_ n: Neighbor) -> Bool { used("gifts").contains(n.id) }
+    var likesLeft: Int { Self.likesPerDay - used("likes").count }
+    var giftsLeft: Int { Self.giftsPerDay - used("gifts").count }
+
+    // MARK: - publish my island
+
+    func publish(_ game: BloomGame) {
+        // at most once an hour, quietly; nothing happens without an iCloud account
+        let last = ud.double(forKey: "dustbloom.published")
+        guard Date().timeIntervalSince1970 - last > 3600 else { return }
+        ud.set(Date().timeIntervalSince1970, forKey: "dustbloom.published")
+        let r = CKRecord(recordType: "Island", recordID: CKRecord.ID(recordName: myID))
+        let alias = GKLocalPlayer.local.isAuthenticated ? GKLocalPlayer.local.alias : ""
+        r["name"] = alias
+        r["level"] = game.bestLevel
+        r["islands"] = game.owned.count
+        r["buildings"] = game.s.buildings.count
+        r["huts"] = game.hutCount
+        r["springs"] = game.springs
+        r["skin"] = game.s.skin ?? ""
+        r["decor"] = Array(game.s.decor.map(\.kind).prefix(12))
+        r["day"] = today
+        let op = CKModifyRecordsOperation(recordsToSave: [r])
+        op.savePolicy = .changedKeys
+        op.qualityOfService = .utility
+        db.add(op)
+    }
+
+    // MARK: - neighbours
+
+    func load(_ game: BloomGame) {
+        guard !loading else { return }
+        loading = true
+        failed = false
+        let weekAgo = BloomChallenge.dayKey(Date().addingTimeInterval(-7 * 86_400))
+        let q = CKQuery(recordType: "Island", predicate: NSPredicate(format: "day >= %@", weekAgo))
+        q.sortDescriptors = [NSSortDescriptor(key: "level", ascending: false)]
+        let me = myID
+        Task {
+            do {
+                let (res, _) = try await db.records(matching: q, resultsLimit: 60)
+                let list = res.compactMap { id, r -> Neighbor? in
+                    guard id.recordName != me, let rec = try? r.get() else { return nil }
+                    return Neighbor(id: id.recordName, name: (rec["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? tr("Садовник"),
+                                    level: rec["level"] as? Int ?? 1, islands: rec["islands"] as? Int ?? 1,
+                                    buildings: rec["buildings"] as? Int ?? 0, huts: rec["huts"] as? Int ?? 0,
+                                    springs: rec["springs"] as? Int ?? 0, skin: (rec["skin"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                                    decor: rec["decor"] as? [String] ?? [])
+                }
+                // a mix close to the player's own level, so the list feels like neighbours, not a top list
+                let lv = game.level
+                neighbors = Array(list.sorted { abs($0.level - lv) < abs($1.level - lv) }.prefix(20))
+                loading = false
+            } catch {
+                loading = false
+                failed = true
+            }
+            checkInbox(game)
+        }
+    }
+
+    func like(_ n: Neighbor, _ game: BloomGame) {
+        guard !liked(n), likesLeft > 0 else { Sfx.play(.error); return }
+        let r = CKRecord(recordType: "Like", recordID: CKRecord.ID(recordName: "like-\(myID)-\(n.id)"))
+        r["target"] = n.id
+        r["day"] = today
+        db.save(r) { _, _ in }
+        markUsed("likes", n.id)
+        var ever = ud.stringArray(forKey: "dustbloom.likedEver") ?? []
+        ever.append(n.id)
+        ud.set(ever, forKey: "dustbloom.likedEver")
+        Sfx.play(.select)
+        game.bump("like")
+        objectWillChange.send()
+    }
+
+    /// Sending is free (three a day); the neighbour gets a fixed coin gift.
+    func gift(_ n: Neighbor, _ game: BloomGame) {
+        guard !gifted(n), giftsLeft > 0 else { Sfx.play(.error); return }
+        let r = CKRecord(recordType: "Gift", recordID: CKRecord.ID(recordName: "gift-\(myID)-\(n.id)-\(today)"))
+        r["target"] = n.id
+        r["from"] = GKLocalPlayer.local.isAuthenticated ? GKLocalPlayer.local.alias : ""
+        r["day"] = today
+        db.save(r) { _, _ in }
+        markUsed("gifts", n.id)
+        Sfx.play(.chest)
+        game.bump("gift.sent")
+        game.showToast(BloomToast(title: tr("Подарок отправлен"), subtitle: n.name))
+        objectWillChange.send()
+    }
+
+    /// Likes and gifts that came to my island. Gifts pay once each; new likes give a little dew.
+    func checkInbox(_ game: BloomGame) {
+        let me = myID
+        Task {
+            if let out = try? await db.records(matching: CKQuery(recordType: "Like", predicate: NSPredicate(format: "target == %@", me)), resultsLimit: 200) {
+                let n = out.matchResults.count
+                myLikes = n
+                let seen = ud.integer(forKey: "dustbloom.likesSeen")
+                if n > seen {
+                    let dew = min(5, n - seen)
+                    game.s.gems += dew
+                    ud.set(n, forKey: "dustbloom.likesSeen")
+                    game.showToast(BloomToast(title: tr("Твой остров лайкнули: %@", n - seen), subtitle: tr("+%@ росинок", dew)))
+                    game.save()
+                }
+            }
+            let weekAgo = BloomChallenge.dayKey(Date().addingTimeInterval(-7 * 86_400))
+            let gq = CKQuery(recordType: "Gift", predicate: NSPredicate(format: "target == %@ AND day >= %@", me, weekAgo))
+            if let out = try? await db.records(matching: gq, resultsLimit: 100) {
+                let res = out.matchResults
+                var claimed = Set(ud.stringArray(forKey: "dustbloom.giftsClaimed") ?? [])
+                let fresh = res.filter { !claimed.contains($0.0.recordName) }
+                if !fresh.isEmpty {
+                    let coins = game.coinUnit / 2 * fresh.count
+                    game.s.coins += coins
+                    for (id, _) in fresh { claimed.insert(id.recordName) }
+                    ud.set(Array(claimed), forKey: "dustbloom.giftsClaimed")
+                    Sfx.play(.chest)
+                    game.showToast(BloomToast(title: tr("Подарки от соседей: %@", fresh.count), subtitle: tr("+%@ монет", coins)))
+                    game.save()
+                }
+            }
+        }
+    }
+}

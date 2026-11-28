@@ -244,6 +244,7 @@ enum BloomPanel: Equatable {
     case teleport(Int)
     case challenge
     case mastery
+    case friends
 }
 
 struct BloomToast: Identifiable, Equatable {

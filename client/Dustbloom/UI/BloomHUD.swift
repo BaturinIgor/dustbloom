@@ -32,6 +32,7 @@ struct BloomView: View {
             game.refreshDailies()
             game.refreshEvent(); game.refreshFair()
             game.updateStreak()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak g = game] in if let g { BloomFriends.shared.checkInbox(g) } }
             BloomGameCenter.shared.start(game)
             // without Game Center last week's league settles by its own points (after sign-in had its chance)
             DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak g = game] in g?.settleOffline() }
@@ -55,7 +56,7 @@ struct BloomView: View {
             if let name = UserDefaults.standard.string(forKey: "bloomPanel") {
                 let p: BloomPanel? = ["build": .build, "talents": .talents, "shop": .shop, "album": .album,
                                       "daily": .daily, "spring": .spring, "event": .event, "skins": .skins, "feedback": .feedback, "menu": .menu, "bag": .inventory, "anvil": .building(.anvil)][name] ?? (name.hasPrefix("cave:") ? .dungeon(String(name.dropFirst(5))) : name.hasPrefix("npc:") ? .islander(String(name.dropFirst(4))) : nil)
-                let more: BloomPanel? = name == "decor" ? .decor : name == "furnace" ? .building(.furnace) : name == "challenge" ? .challenge : name == "mastery" ? .mastery
+                let more: BloomPanel? = name == "decor" ? .decor : name == "furnace" ? .building(.furnace) : name == "challenge" ? .challenge : name == "mastery" ? .mastery : name == "friends" ? .friends
                     : name.hasPrefix("offer:") ? .offer(String(name.dropFirst(6)))
                     : name.hasPrefix("hut:") ? Int(name.dropFirst(4)).map { BloomPanel.hut($0) }
                     : name.hasPrefix("teleport:") ? Int(name.dropFirst(9)).map { BloomPanel.teleport($0) } : nil
@@ -84,7 +85,7 @@ struct BloomView: View {
             #endif
         }
         .onChange(of: phase) { _, p in
-            if p != .active { game.save(); game.scheduleNotes() } else { game.refreshDailies(); game.refreshEvent(); game.refreshFair(); game.updateStreak() }
+            if p != .active { game.save(); game.scheduleNotes(); BloomFriends.shared.publish(game) } else { game.refreshDailies(); game.refreshEvent(); game.refreshFair(); game.updateStreak() }
         }
     }
 }
@@ -499,6 +500,7 @@ struct PanelHost: View {
         case .teleport: return tr("Путевой камень")
         case .challenge: return tr("Испытание дня")
         case .mastery: return tr("Мастерство")
+        case .friends: return tr("Соседи")
         }
     }
 
@@ -528,6 +530,7 @@ struct PanelHost: View {
         case .teleport(let from): TeleportView(from: from)
         case .challenge: ChallengeView()
         case .mastery: MasteryView()
+        case .friends: FriendsView()
         }
     }
 }
@@ -1373,6 +1376,7 @@ struct MenuView: View {
                 tile("bloom_ui_trophy", tr("Рекорды")) { game.panel = nil; BloomGameCenter.shared.open() }
                 tile("bloom_ui_skin", tr("Облик героя")) { game.panel = .skins }
                 tile("bloom_ui_flame", tr("Мастерство")) { game.panel = .mastery }
+                tile("bloom_hut_2", tr("Соседи")) { game.panel = .friends }
                 tile("bloom_ui_mail", tr("Написать нам")) { game.panel = .feedback }
                 if game.canRebirth || game.springs > 0 {
                     tile("bloom_ui_spring", tr("Новая весна"), dot: game.canRebirth) { game.panel = .spring }
@@ -2145,5 +2149,72 @@ struct MasteryView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - neighbours (BloomFriends.swift)
+
+struct FriendsView: View {
+    @EnvironmentObject private var game: BloomGame
+    @ObservedObject private var friends = BloomFriends.shared
+    var body: some View {
+        HStack(spacing: 8) {
+            counter("♥", tr("Лайки: %@", friends.likesLeft))
+            counter("🎁", tr("Подарки: %@", friends.giftsLeft))
+        }
+        if friends.loading && friends.neighbors.isEmpty {
+            OutlinedText(text: tr("Ищем соседей…"), size: 14).padding(20)
+        } else if friends.neighbors.isEmpty {
+            OutlinedText(text: friends.failed ? tr("Соседи появятся, когда ты войдёшь в iCloud") : tr("Пока никого рядом. Загляни позже!"),
+                         size: 13, color: BUI.muted, fixed: false, lines: 2).padding(16)
+        }
+        ForEach(friends.neighbors) { n in
+            Card {
+                VStack(spacing: 8) {
+                    HStack(spacing: 10) {
+                        PixelIcon(name: "bloom_hero_" + (n.skin.flatMap { $0 == "pink" ? nil : $0 + "_" } ?? "") + "idle_0", size: 36)
+                            .frame(width: 46, height: 46)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(BUI.ink.opacity(0.4)))
+                        VStack(alignment: .leading, spacing: 3) {
+                            OutlinedText(text: n.name, size: 14)
+                            OutlinedText(text: tr("Ур. %@", n.level) + "  ·  " + tr("Островов: %@", n.islands), size: 11, color: BUI.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if !n.decor.isEmpty {
+                        HStack(spacing: 4) {
+                            ForEach(Array(n.decor.prefix(8).enumerated()), id: \.offset) { _, d in PixelIcon(name: "bloom_decor_" + d, size: 22) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    HStack(spacing: 8) {
+                        Button { friends.like(n, game) } label: {
+                            OutlinedText(text: friends.liked(n) ? tr("Нравится ♥") : tr("Лайк ♥"), size: 14).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(BloomButtonStyle(color: friends.liked(n) ? BUI.panel : BUI.orange, edge: friends.liked(n) ? BUI.ink : BUI.orangeEdge))
+                        .disabled(friends.liked(n) || friends.likesLeft <= 0)
+                        Button { friends.gift(n, game) } label: {
+                            OutlinedText(text: friends.gifted(n) ? tr("Отправлено") : tr("Подарок"), size: 14).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(BloomButtonStyle(color: friends.gifted(n) ? BUI.panel : BUI.green, edge: friends.gifted(n) ? BUI.ink : BUI.greenEdge))
+                        .disabled(friends.gifted(n) || friends.giftsLeft <= 0)
+                    }
+                }
+            }
+        }
+        if friends.myLikes > 0 {
+            OutlinedText(text: tr("Твой остров лайкнули %@ раз", friends.myLikes), size: 12, color: BUI.gold)
+        }
+        Color.clear.frame(height: 1).onAppear { BloomFriends.shared.publish(game); BloomFriends.shared.load(game) }
+    }
+
+    private func counter(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            OutlinedText(text: icon, size: 13)
+            OutlinedText(text: text, size: 12)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 32)
+        .background(RoundedRectangle(cornerRadius: 10).fill(BUI.ink.opacity(0.4)))
     }
 }
