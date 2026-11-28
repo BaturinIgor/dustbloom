@@ -4139,7 +4139,7 @@ final class BloomScene: SKScene {
             let b = game.world.bridges[i]
             let id = game.owned.contains(b.a) ? b.b : b.a
             let price = game.islandPrice(id)
-            guard game.coins >= price, price < bestPrice else { continue }
+            guard game.canBuyIsland(id), price < bestPrice else { continue }
             if hypot(s.position.x - heroPos.x, s.position.y - heroPos.y) < 26 {  // same reach as the context button
                 game.buy(id); demoPause = now + 2.5; return
             }

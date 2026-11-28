@@ -21,7 +21,8 @@ struct ShopView: View {
                      gems: BloomGame.goldenNowGems, active: nil) { game.buyGoldenNow() }
             SpendRow(icon: "bloom_ui_fert", title: tr("Удобрение"), text: tr("Всё растёт вдвое быстрее, 10 минут"),
                      gems: BloomBalance.shared.shop.fertilizerGems, active: game.fertUntil) { game.buyFertilizer() }
-            SpendRow(icon: "bloom_item_coin", title: tr("Мешок монет"), text: tr("+%@ монет", game.coinSack.short),
+            SpendRow(icon: "bloom_item_coin", title: tr("Мешок монет"),
+                     text: game.coinSacksLeft > 0 ? tr("+%@ монет, сегодня ещё %@", game.coinSack.short, game.coinSacksLeft) : tr("На сегодня всё, завтра снова"),
                      gems: BloomGame.coinSackGems, active: nil) { game.buyCoinSack() }
             Button { game.panel = .skins } label: {
                 Card {

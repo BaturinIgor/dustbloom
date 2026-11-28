@@ -26,6 +26,12 @@ struct BloomBalance {
     var maxHelpers = 3
     var comboWindow = 1.1, hitsPerStep = 5, maxCombo = 5, comboBonusDiv = 1
     var islandPrices: [Int] = []
+    /// Player level each island needs (index = island id). Dew and coins cannot skip it.
+    var islandLevels: [Int] = []
+    /// Materials that mend the bridge to each island, gathered on the islands before it. Not sold for dew.
+    var islandCosts: [Cost] = []
+    /// Coin sacks for dew a day: donate speeds up, it does not jump the whole map.
+    var coinSacksPerDay = 2
     var picks: [(damage: Int, cost: Cost)] = []
     var axes: [(bonus: Int, cost: Cost)] = []
     var shovelCost: Cost = []
@@ -94,6 +100,9 @@ struct BloomBalance {
             maxCombo = i(c["max"]) ?? maxCombo; comboBonusDiv = max(1, i(c["bonusDiv"]) ?? comboBonusDiv)
         }
         islandPrices = ((j["islandPrices"] as? [Any]) ?? []).compactMap { i($0) }
+        islandLevels = ((j["islandLevels"] as? [Any]) ?? []).compactMap { i($0) }
+        islandCosts = ((j["islandCosts"] as? [Any]) ?? []).map { cost($0) }
+        coinSacksPerDay = i(j["coinSacksPerDay"]) ?? coinSacksPerDay
         picks = ((j["picks"] as? [[String: Any]]) ?? []).map { (i($0["damage"]) ?? 1, cost($0["cost"])) }
         axes = ((j["axes"] as? [[String: Any]]) ?? []).map { (i($0["bonus"]) ?? 0, cost($0["cost"])) }
         if let sh = j["shovel"] as? [String: Any] {

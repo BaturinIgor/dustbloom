@@ -42,6 +42,9 @@ final class BloomTests: XCTestCase {
     func testBalanceFileLoads() {
         let b = BloomBalance.shared
         XCTAssertEqual(b.islandPrices.count, 16)
+        XCTAssertEqual(b.islandLevels.count, 16)
+        XCTAssertEqual(b.islandCosts.count, 16)
+        XCTAssertEqual(b.islandLevels, b.islandLevels.sorted(), "island levels never go down")
         XCTAssertEqual(b.goals.count, 95)
         XCTAssertEqual(BloomContent.picks.count, 7)
         XCTAssertTrue(GatherKind.allCases.allSatisfy { b.gather[$0] != nil })

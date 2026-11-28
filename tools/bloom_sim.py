@@ -68,9 +68,12 @@ PERSONAS = [
     Persona("month30", ads=True, founder=True, pass_=True, perks=("crafter", "digger", "brave"), island_packs=2,
             label="Основатель, пропуск, 3 набора, 2 острова (~$32)"),
     Persona("whale", ads=True, founder=True, pass_=True, gems_per_hour=400, label="Кит (~$40+)"),
+    Persona("tester", ads=True, founder=True, pass_=True, perks=("crafter", "digger", "brave"), island_packs=2,
+            gems_per_hour=100000, label="Безлимит (как в TestFlight)"),
 ]
 
 SHOP = BAL.get("shop", {})
+PLAY_HOURS_PER_DAY = 1.5     # a "day" for daily limits: about this much play
 
 
 class Sim:
@@ -85,6 +88,7 @@ class Sim:
         self.axe, self.shovel, self.next_dig, self.gathers = 0, False, 0.0, 0
         self.relics = set()
         self.quests = {}            # islander -> steps done (BloomQuests.swift)
+        self.sack_day, self.sacks, self.isl_lv = -1, 0, {}
         self.puzzles = set()
         self.huts = {}              # island -> level (BloomAutomation.swift)
         self.hut_acc = 0.0          # play seconds since the last offline gap
@@ -290,6 +294,9 @@ class Sim:
         if self.pick + 1 < len(BAL["picks"]): want([tuple(x) for x in BAL["picks"][self.pick + 1]["cost"]])
         if self.axe + 1 < len(BAL["axes"]): want([tuple(x) for x in BAL["axes"][self.axe + 1]["cost"]])
         if not self.shovel: want([tuple(x) for x in BAL["shovel"]["cost"]])
+        # bridge materials of the next island (islandCosts)
+        nxt = len(self.owned)
+        if nxt < len(BAL.get("islandCosts", [])): want([tuple(x) for x in BAL["islandCosts"][nxt]])
         # garden huts: build/upgrade when it costs at most a quarter of the next island
         if self.level >= BAL["huts"]["level"]:
             nxt_price = self.prices[len(self.owned)] if len(self.owned) < len(self.prices) else 10 ** 9
@@ -490,16 +497,20 @@ class Sim:
             self.coins += int(self.prices[nxt] * 0.6); self.stats["islandpack"] = self.stats.get("islandpack", 0) + 1
             self.log("набор «Остров ближе»")
         if nxt < len(self.prices):
-            # whales top up coins with gems for the island
-            if self.p.gems_per_hour and self.coins < self.island_price(nxt):
-                rate = SHOP.get("gemCoins", 10)
-                need_g = math.ceil((self.island_price(nxt) - self.coins) / rate)
-                if self.gems >= need_g: self.gems -= need_g; self.coins += need_g * rate
-            if self.coins >= self.island_price(nxt):
-                self.coins -= self.island_price(nxt); self.owned.append(nxt)
+            lv_ok = self.level >= (BAL.get("islandLevels", [])[nxt] if nxt < len(BAL.get("islandLevels", [])) else 1)
+            mats = [tuple(x) for x in BAL["islandCosts"][nxt]] if nxt < len(BAL.get("islandCosts", [])) else []
+            # payers buy coin sacks with dew (BloomGame.buyCoinSack): a quarter of the next island, a few a day
+            day = int(self.t // (PLAY_HOURS_PER_DAY * 3600))
+            if self.sack_day != day: self.sack_day, self.sacks = day, 0
+            while (self.p.gems_per_hour and lv_ok and self.coins < self.island_price(nxt) and self.gems >= 50
+                   and self.sacks < BAL.get("coinSacksPerDay", 99)):
+                self.gems -= 50; self.sacks += 1; self.coins += max(200, self.island_price(nxt) // 4)
+            if lv_ok and self.has(mats) and self.coins >= self.island_price(nxt):
+                self.coins -= self.island_price(nxt); self.pay(mats); self.owned.append(nxt)
+                self.isl_lv[nxt] = self.level
                 for k, n in WORLD["islands"][nxt]["spawn"].items(): self.nodes[nxt][k] = self.nodes[nxt].get(k, 0) + n
                 self.flowers += 2
-                self.log(f"купил остров {nxt} «{WORLD['islands'][nxt]['name']}»"); self.advance(4)
+                self.log(f"купил остров {nxt} «{WORLD['islands'][nxt]['name']}» на ур.{self.level}"); self.advance(4)
         # crafting: keep the furnace busy with what is needed
         need = self.wanted()
         busy = {r["at"] for (_, it, _) in self.queues for r in [BAL["recipes"][it]]}
@@ -540,7 +551,7 @@ class Sim:
             if len(self.owned) - 1 not in marks: marks[len(self.owned) - 1] = self.t
             for L in (5, 10, 15, 20, 25):
                 if self.level >= L and L not in lv_marks: lv_marks[L] = self.t
-        return {"total": self.t, "islands": marks, "levels": lv_marks, "level": self.level,
+        return {"total": self.t, "islands": marks, "levels": lv_marks, "level": self.level, "isl_lv": self.isl_lv,
                 "goals": self.goal, "done": self.done()}
 
 
@@ -555,12 +566,13 @@ def main():
     ap.add_argument("--runs", type=int, default=20)
     ap.add_argument("--log")
     ap.add_argument("--md", help="write a markdown table here")
+    ap.add_argument("--only", help="comma-separated persona names")
     a = ap.parse_args()
     if a.log:
         p = next(x for x in PERSONAS if x.name == a.log)
         r = Sim(p, seed=1, log=True).run(); print(fmt(r["total"]), r); return
     rows = []
-    for p in PERSONAS:
+    for p in [x for x in PERSONAS if not a.only or x.name in a.only.split(",")]:
         res = [Sim(p, seed=s).run() for s in range(a.runs)]
         med = lambda xs: statistics.median(xs) if xs else None
         isl = {i: med([r["islands"][i] for r in res if i in r["islands"]]) for i in range(1, len(BAL["islandPrices"]))}
