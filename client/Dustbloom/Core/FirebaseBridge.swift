@@ -2,6 +2,7 @@ import Foundation
 #if canImport(FirebaseCore)
 import FirebaseCore
 import FirebaseAnalytics
+import StoreKit
 import FirebaseFirestore
 #endif
 
@@ -17,6 +18,19 @@ enum FirebaseBridge {
         guard !isOn, Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil else { return }
         FirebaseApp.configure()
         isOn = true
+        // build_type before the first event, so DevDash can keep only App Store players:
+        // debug (Debug build or simulator), testflight (App Store sandbox: TestFlight or Xcode install), appstore
+        #if DEBUG || targetEnvironment(simulator)
+        FirebaseAnalytics.Analytics.setUserProperty("debug", forName: "build_type")
+        #else
+        // until the async check answers, count it as testflight rather than pollute the real numbers
+        FirebaseAnalytics.Analytics.setUserProperty("testflight", forName: "build_type")
+        Task.detached {
+            var type = "testflight"
+            if case .verified(let t) = try? await AppTransaction.shared, t.environment == .production { type = "appstore" }
+            FirebaseAnalytics.Analytics.setUserProperty(type, forName: "build_type")
+        }
+        #endif
         #endif
     }
 
