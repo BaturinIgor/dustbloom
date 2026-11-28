@@ -15,9 +15,9 @@ LEADERBOARDS = ["bloom.lb.level", "bloom.lb.gathered", "bloom.lb.springs", "bloo
 # recurring boards (Game Center resets them itself, no server): daily challenge best, weekly league points
 RECURRING = {
     "bloom.lb.daily": {"submissionType": "BEST_SCORE", "recurrenceStartDate": "2026-12-01T00:00:00Z",
-                       "recurrenceDuration": "P1D", "recurrenceRule": "FREQ=DAILY;INTERVAL=1"},
+                       "recurrenceDuration": "P1DT0H0M0S", "recurrenceRule": "FREQ=DAILY;INTERVAL=1"},
     "bloom.lb.weekly": {"submissionType": "MOST_RECENT_SCORE", "recurrenceStartDate": "2026-11-30T00:00:00Z",
-                        "recurrenceDuration": "P7D", "recurrenceRule": "FREQ=WEEKLY;INTERVAL=1"},
+                        "recurrenceDuration": "P7DT0H0M0S", "recurrenceRule": "FREQ=WEEKLY;INTERVAL=1"},
 }
 
 # id -> (points, sprite for the badge). Order and ids follow BloomAchievements.all.
