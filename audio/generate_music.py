@@ -109,6 +109,11 @@ BIOMES = {
     'mushroom': dict(root=50, scale=[0, 2, 3, 5, 7, 9, 10], bpm=76, chords=[0, 3, 0, 6], lead=marimba, drums='wood', air=0),
     'volcano': dict(root=45, scale=[0, 2, 3, 5, 7, 8, 10], bpm=70, chords=[0, 5, 3, 4], lead=bell, drums='tom', air=0.5),
     'star': dict(root=65, scale=[0, 2, 4, 6, 7, 9, 11], bpm=72, chords=[0, 1, 4, 3], lead=bell, drums=None, air=1.0),
+    # stage 7c islands 12-15
+    'frost': dict(root=62, scale=[0, 2, 3, 5, 7, 9, 10], bpm=68, chords=[0, 5, 3, 4], lead=bell, drums=None, air=0.8),       # D dorian, glassy bells, still
+    'reef': dict(root=57, scale=[0, 2, 4, 7, 9], bpm=88, chords=[0, 4, 3, 1], lead=lambda f, d: pluck(f, d, 0.6), drums='shaker', air=0.5),  # A major pentatonic, bubbly pluck
+    'ruins': dict(root=48, scale=[0, 1, 3, 5, 7, 8, 10], bpm=72, chords=[0, 1, 5, 6], lead=marimba, drums='hand', air=0.3),     # C phrygian, low marimba, hand drums
+    'cloud': dict(root=67, scale=[0, 2, 4, 7, 9], bpm=80, chords=[0, 3, 1, 4], lead=bell, drums=None, air=1.0),          # G pentatonic, airy, no drums
 }
 
 
@@ -173,7 +178,7 @@ def render(name, cfg):
             elif d == 'tom' and s in (0, 5):
                 put(tom(70, 0.6), ts, 0.35)
 
-    mix = reverb(mix, 0.35 if name != 'star' else 0.6, 1.4 if name in ('star', 'volcano') else 1.0)
+    mix = reverb(mix, 0.6 if name in ('star', 'frost', 'cloud') else 0.35, 1.4 if name in ('star', 'volcano', 'frost', 'cloud') else 1.0)
     loop = mix[:total].copy()
     tail = mix[total:]
     loop[: len(tail)] += tail[: len(loop)]
@@ -184,8 +189,13 @@ def render(name, cfg):
 
 
 def main():
+    import sys
     os.makedirs(OUT, exist_ok=True)
+    # python3 audio/generate_music.py frost reef   -> only those tracks
+    only = set(sys.argv[1:])
     for name, cfg in BIOMES.items():
+        if only and name not in only:
+            continue
         x = render(name, cfg)
         with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
             w = wave.open(f.name, 'wb')

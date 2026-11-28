@@ -265,6 +265,7 @@ struct BloomHUD: View {
             .animation(.spring(response: 0.3, dampingFraction: 0.75), value: game.toast)
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.panel)
+        .onChange(of: game.panel == nil) { _, closed in Sfx.play(closed ? .close : .open, volume: 0.6) }
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.reviveAsk)
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.challengeResult)
         .animation(.spring(response: 0.3, dampingFraction: 0.65), value: game.levelGift)
@@ -1620,7 +1621,7 @@ struct ForgeButton: View {
             Button(action: action) { OutlinedText(text: label, size: 15).frame(maxWidth: .infinity) }
                 .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))
         } else {
-            Button { if game.buyShortfall(cost, what: what) { action() } } label: {
+            Button { if game.buyShortfall(cost, what: what) { Sfx.play(.buy, volume: 0.7); action() } } label: {
                 HStack(spacing: 6) {
                     OutlinedText(text: label, size: 15)
                     PixelIcon(name: "bloom_item_gem", size: 18)
@@ -1853,7 +1854,7 @@ struct HutView: View {
                             }
                         }
                     }
-                    Button { game.collectHut(id) } label: {
+                    Button { game.collectHut(id); Sfx.play(.collect, volume: 0.8) } label: {
                         OutlinedText(text: tr("Забрать"), size: 16).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(BloomButtonStyle(color: got.isEmpty ? BUI.panelHi : BUI.green, edge: got.isEmpty ? BUI.ink : BUI.greenEdge))
@@ -2107,7 +2108,7 @@ struct LevelGiftCard: View {
                     OutlinedText(text: "+\(r.gems)", size: 17)
                 }
             }
-            Button { game.claimLevelGift() } label: {
+            Button { game.claimLevelGift(); Sfx.play(.gift, volume: 0.9) } label: {
                 OutlinedText(text: tr("Забрать"), size: 17).frame(maxWidth: .infinity)
             }
             .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))

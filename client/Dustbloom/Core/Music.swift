@@ -4,7 +4,7 @@ import AVFoundation
 /// walks onto an island with another biome. Ambient session, so the player's own music wins.
 @MainActor
 enum Music {
-    enum Track: String { case meadow, sand, mushroom, volcano, star }
+    enum Track: String { case meadow, sand, mushroom, volcano, star, frost, reef, ruins, cloud }
 
     static var enabled: Bool {
         get { UserDefaults.standard.object(forKey: "dustbloom.music") as? Bool ?? true }
@@ -29,6 +29,10 @@ enum Music {
         case 8: return .mushroom
         case 10: return .volcano
         case 11: return .star
+        case 12: return .frost     // stage 7c islands
+        case 13: return .reef
+        case 14: return .ruins
+        case 15: return .cloud
         default: return .meadow
         }
     }

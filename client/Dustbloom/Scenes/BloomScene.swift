@@ -607,6 +607,7 @@ final class BloomScene: SKScene {
         world.addChild(ic)
         ic.run(.sequence([.group([.moveBy(x: 0, y: 10, duration: 0.5), .sequence([.wait(forDuration: 0.3), .fadeOut(withDuration: 0.2)])]), .removeFromParent()]))
         Sfx.playThrottled(.harvest, gap: 0.3, volume: 0.5)
+        Sfx.playThrottled(.craft, gap: 0.6, volume: 0.6)   // a soft chime when something is done
     }
 
     // MARK: - bloom wave
@@ -1256,6 +1257,7 @@ final class BloomScene: SKScene {
         let lean: CGFloat = moving ? -facing * min(1, hypot(vel.dx, vel.dy) / 60) * 0.08 : 0
         heroSprite.zRotation += (lean - heroSprite.zRotation) * min(1, CGFloat(dt) * 14)
         if moving {
+            Sfx.footstep()
             let d = CGVector(dx: vel.dx * CGFloat(dt), dy: vel.dy * CGFloat(dt))
             var p = heroPos
             let px = CGPoint(x: p.x + d.dx, y: p.y)
@@ -1467,7 +1469,7 @@ final class BloomScene: SKScene {
                      v: CGVector(dx: CGFloat.random(in: -16...16), dy: CGFloat.random(in: 6...20)), life: 0.5)
         }
         if now - hitHaptic > 0.08 { buzz(light, 0.6); hitHaptic = now }
-        Sfx.playThrottled(.hit, gap: 0.06, volume: 0.6)
+        Sfx.playThrottled(Sfx.gatherSound(r.kind), gap: 0.06, volume: 0.6)
         if r.hp <= 0 {
             destroy(r, mult: mult, dir: dir)
         } else {
@@ -1553,7 +1555,7 @@ final class BloomScene: SKScene {
             }
         }
         buzz(medium)
-        Sfx.playThrottled(.poof, gap: 0.08, volume: 0.7)
+        Sfx.playThrottled(r.kind.isTree ? .fall : .poof, gap: 0.08, volume: 0.7)
         if r.island == Self.challengeIsland { challengeScored(r, mult: mult, at: p); return }
         let bonus = r.golden ? 5 : 1
         for (item, n) in game.roll(r.kind, mult: mult) { emit(item, n * bonus, from: p, maxPieces: r.golden ? 8 : 4, spread: r.golden ? 20 : 12) }
@@ -1672,7 +1674,8 @@ final class BloomScene: SKScene {
             game.addCoins(d.amount)
             showPickup("coin", sprite: "bloom_item_coin", amount: d.amount, color: UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1))
         }
-        Sfx.playThrottled(.coin, gap: 0.05, volume: 0.45)
+        if d.item != nil { Sfx.playThrottled(Sfx.pickup(combo: game.comboStep), gap: 0.05, volume: 0.6) }
+        else { Sfx.playThrottled(.coin, gap: 0.05, volume: 0.45) }
         if now - lastCollectFX > 0.08 {
             lastCollectFX = now
             particle("bloom_fx_spark", at: CGPoint(x: heroPos.x + CGFloat.random(in: -3...3), y: heroPos.y + 10),
@@ -2590,7 +2593,7 @@ final class BloomScene: SKScene {
         for _ in 0..<4 { spark(at: CGPoint(x: f.pos.x, y: f.pos.y + 6), spread: 14) }
         shake(crit ? 2.4 : 1.2)
         buzz(light, 0.7)
-        Sfx.playThrottled(.hit, gap: 0.05, volume: 0.7)
+        Sfx.playThrottled(.foeHit, gap: 0.05, volume: 0.7)
         if f.hp <= 0 { killFoe(f) }
     }
 
@@ -2639,6 +2642,7 @@ final class BloomScene: SKScene {
     /// Out of hearts: the hero flops, then wakes up at home with full health. Nothing is lost.
     private func faint() {
         if logFPS { print("[foe] hero fainted") }
+        Sfx.play(.faint, volume: 0.8)
         fainted = true
         vel = .zero
         hero.removeAction(forKey: "blink")
@@ -3004,7 +3008,7 @@ final class BloomScene: SKScene {
                                 }
                                 self.shake(4.5)
                                 self.buzz(self.heavy)
-                                Sfx.play(.boss, volume: 0.6)
+                                Sfx.play(.slam, volume: 0.8)
                                 // judged where the ring was drawn: the boss gets nudged by hits during the
                                 // wind-up, and judging from it let a hero standing in the ring go unhurt
                                 let dx = self.heroPos.x - ring.position.x, dy = (self.heroPos.y - ring.position.y) / 0.6
@@ -3512,6 +3516,7 @@ final class BloomScene: SKScene {
             // the clock starts when the arena is on screen
             self.game.challenge?.endsAt = Date().addingTimeInterval(BloomChallenge.seconds)
             self.game.showToast(BloomToast(title: tr("Испытание дня"), subtitle: tr("Набери как можно больше очков за 2 минуты")))
+            Sfx.play(.start, volume: 0.9)
         }
         Sfx.play(.chest, volume: 0.6)
     }
@@ -3538,6 +3543,7 @@ final class BloomScene: SKScene {
         run(.sequence([.wait(forDuration: 0.5), .run { [weak self] in self?.chPlace(delay: 0) }]))
     }
 
+    private var chTickShown = 0
     private func updateChallenge(_ dt: TimeInterval) {
         guard chActive, arena != nil else { return }
         guard let c = game.challenge else { endChallengeRun(); return }
@@ -3553,13 +3559,15 @@ final class BloomScene: SKScene {
                 Sfx.play(.sparkle, volume: 0.6)
             }
         }
+        let left = Int(c.endsAt.timeIntervalSinceNow.rounded(.up))
+        if left <= 5, left > 0, left != chTickShown { chTickShown = left; Sfx.play(.tick, volume: 0.8) }
         if Date() >= c.endsAt { endChallengeRun() }
     }
 
     private func endChallengeRun() {
         guard chActive else { return }
         chActive = false
-        Sfx.play(.victory, volume: 0.7)
+        Sfx.play(.end, volume: 0.9)
         buzz(heavy)
         veil {
             for r in self.res.values where r.island == Self.challengeIsland {

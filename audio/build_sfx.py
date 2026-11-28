@@ -39,14 +39,52 @@ SOUNDS = {
     "sfx_speedup": (["interface-sounds/maximize_003.ogg"], -21),
     "sfx_victory": (["music-jingles/jingles_PIZZA15.ogg"], -18),
     "sfx_defeat": (["music-jingles/jingles_PIZZA14.ogg"], -20),
+    # stage 8: a voice for each kind of gathering, soft and below the coin
+    "sfx_chop": (["rpg-audio/chop.ogg"], -25),
+    "sfx_pick": (["rpg-audio/metalClick.ogg@0.8", "rpg-audio/knifeSlice.ogg@1.3"], -26),
+    "sfx_rustle": (["rpg-audio/cloth2.ogg"], -27),
+    "sfx_splash": (["interface-sounds/drop_003.ogg@0.6"], -24),
+    "sfx_plop": (["interface-sounds/drop_001.ogg@0.85"], -25),
+    "sfx_fall": (["rpg-audio/dropLeather.ogg@0.7", "rpg-audio/chop.ogg@0.6"], -24),
+    # item pickup, rising a little with the combo: 0, +2, +4, +5, +7 semitones
+    "sfx_pickup_0": (["interface-sounds/pluck_001.ogg"], -24),
+    "sfx_pickup_1": (["interface-sounds/pluck_001.ogg@1.122"], -24),
+    "sfx_pickup_2": (["interface-sounds/pluck_001.ogg@1.26"], -24),
+    "sfx_pickup_3": (["interface-sounds/pluck_001.ogg@1.335"], -24),
+    "sfx_pickup_4": (["interface-sounds/pluck_001.ogg@1.498"], -24),
+    # interface
+    "sfx_tap": (["interface-sounds/click_002.ogg"], -27),
+    "sfx_open": (["interface-sounds/maximize_001.ogg"], -25),
+    "sfx_close": (["interface-sounds/click_004.ogg@0.85"], -27),
+    "sfx_buy": (["rpg-audio/handleCoins.ogg", "interface-sounds/confirmation_003.ogg"], -21),
+    "sfx_craft": (["interface-sounds/confirmation_002.ogg"], -23),
+    "sfx_collect": (["rpg-audio/handleSmallLeather.ogg", "rpg-audio/handleCoins2.ogg"], -21),
+    "sfx_gift": (["music-jingles/jingles_PIZZA05.ogg"], -20),
+    # fights and the daily challenge
+    "sfx_foehit": (["rpg-audio/knifeSlice2.ogg@0.9"], -25),
+    "sfx_faint": (["music-jingles/jingles_PIZZA13.ogg"], -22),
+    "sfx_slam": (["rpg-audio/metalPot2.ogg@0.55", "rpg-audio/dropLeather.ogg@0.6"], -20),
+    "sfx_start": (["music-jingles/jingles_PIZZA08.ogg"], -20),
+    "sfx_tick": (["interface-sounds/click_005.ogg"], -25),
+    "sfx_end": (["music-jingles/jingles_PIZZA03.ogg"], -20),
+    # footsteps, very quiet, three takes so a walk doesn't repeat one sample
+    "sfx_step_0": (["rpg-audio/footstep01.ogg"], -33),
+    "sfx_step_1": (["rpg-audio/footstep02.ogg"], -33),
+    "sfx_step_2": (["rpg-audio/footstep04.ogg"], -33),
 }
 
 SOFTEN = "highshelf=f=6500:g=-5,lowpass=f=11000"
 
 
 def decode(path):
+    # "file.ogg@0.8" plays the file at 0.8x speed: lower and slower (pitch changes with speed)
+    rate = 1.0
+    if "@" in path:
+        path, r = path.rsplit("@", 1)
+        rate = float(r)
+    af = SOFTEN if rate == 1.0 else "asetrate=%d,aresample=%d,%s" % (int(RATE * rate), RATE, SOFTEN)
     raw = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", path, "-af", SOFTEN, "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
+        ["ffmpeg", "-v", "error", "-i", path, "-af", af, "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
         check=True, capture_output=True,
     ).stdout
     return np.frombuffer(raw, np.int16).astype(np.float64) / 32768
