@@ -23,21 +23,21 @@ shot() {  # lang name wait args...
 for L in "${LANGS[@]}"; do
   echo "== $L"
   rm -f "$ROOT/store/screenshots/$L/"*.png
-  shot "$L" 01-intro   7  -bloomShowcase -bloomHoldIntro YES
-  shot "$L" 02-island  16 -bloomShowcase
-  shot "$L" 03-volcano 16 -bloomShowcase -bloomAll -bloomSpawn 10
-  shot "$L" 04-stars   22 -bloomShowcase -bloomAll -bloomSpawn 11 -bloomEvent starfall
-  shot "$L" 05-desert  16 -bloomShowcase -bloomAll -bloomSpawn 6
-  shot "$L" 06-event   18 -bloomShowcase -bloomAll -bloomEvent fair -bloomPanel event
-  shot "$L" 07-build   18 -bloomShowcase -bloomPanel build
-  shot "$L" 08-shop    18 -bloomShowcase -bloomPanel shop
+  shot "$L" 01-island    18 -bloomShowcase -bloomDemo -bloomSpawn 0
+  shot "$L" 02-tundra    13 -bloomShowcase -bloomAll -bloomDemo -bloomSpawn 12
+  shot "$L" 03-cave      15 -bloomShowcase -bloomAll -bloomDemo -bloomDungeon cave -bloomPick 5
+  shot "$L" 04-challenge 14 -bloomShowcase -bloomAll -bloomLeague 5600 -bloomPanel challenge
+  shot "$L" 05-huts      14 -bloomShowcase -bloomAll -bloomHuts "0:3:1.0" -bloomGoTo hut:0 -bloomPanel none
+  shot "$L" 06-craft     14 -bloomShowcase -bloomAll -bloomRich -bloomPanel jeweler
+  shot "$L" 07-mastery   14 -bloomShowcase -bloomAll -bloomPanel mastery
+  shot "$L" 08-neighbors 14 -bloomShowcase -bloomAll -bloomFakeNeighbors -bloomPanel friends
 done
 xcrun simctl terminate "$DEV" $APP 2>/dev/null || true
 
 if [ "${PREVIEW:-1}" = 1 ]; then
   # app preview: demo autopilot fishing on the backwater during the festival, 30 s, 886x1920 with a silent track
   mkdir -p "$ROOT/store/preview"
-  xcrun simctl launch "$DEV" $APP -bloomLang en -bloomDemo -bloomShowcase -bloomAll -bloomSpawn 7 -bloomEvent festival >/dev/null
+  xcrun simctl launch "$DEV" $APP -bloomLang en -bloomDemo -bloomShowcase -bloomAll -bloomSpawn 13 -bloomEvent festival >/dev/null
   sleep 9
   xcrun simctl io "$DEV" recordVideo --codec h264 --mask=ignored --force /tmp/bloom_raw.mp4 & REC=$!
   sleep 32; kill -INT $REC; wait $REC || true

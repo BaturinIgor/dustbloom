@@ -83,6 +83,19 @@ final class BloomFriends: ObservableObject {
     // MARK: - neighbours
 
     func load(_ game: BloomGame) {
+        #if DEBUG
+        // -bloomFakeNeighbors: a few sample islands for store screenshots (no iCloud on the simulator)
+        if ProcessInfo.processInfo.arguments.contains("-bloomFakeNeighbors") {
+            neighbors = [
+                Neighbor(id: "f1", name: "Moss & Fern", level: 34, islands: 14, buildings: 11, huts: 9, springs: 2, skin: "sun", decor: ["fountain", "lamp", "bed", "statue", "flag"]),
+                Neighbor(id: "f2", name: "Pixel Petal", level: 27, islands: 11, buildings: 9, huts: 6, springs: 1, skin: "sky", decor: ["bench", "lamp", "shroom", "bed"]),
+                Neighbor(id: "f3", name: "Dewdrop", level: 19, islands: 8, buildings: 7, huts: 4, springs: 0, skin: "mint", decor: ["scarecrow", "flag", "bed"]),
+            ]
+            myLikes = 12
+            loading = false; failed = false
+            return
+        }
+        #endif
         guard !loading else { return }
         loading = true
         failed = false

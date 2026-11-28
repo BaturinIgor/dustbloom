@@ -373,6 +373,11 @@ final class BloomGame: ObservableObject {
         if args.contains("-bloomAll") {
             for id in 0..<world.islands.count where !s.owned.contains(id) { s.owned.append(id) }
         }
+        // -bloomLeague N: this week's challenge points (store shots of the league card)
+        if let t = UserDefaults.standard.object(forKey: "bloomLeague") as? String, let n = Int(t) {
+            s.weekKey = BloomChallenge.weekKey(); s.weekPoints = n
+            s.chDay = BloomChallenge.dayKey(); s.chBest = min(n, 2480)
+        }
         // -bloomOwnTo N: own islands 0...N only, so the next ones show their price signs
         if let t = UserDefaults.standard.object(forKey: "bloomOwnTo") as? String, let n = Int(t) {
             s.owned = Array(0...min(n, world.islands.count - 1))
