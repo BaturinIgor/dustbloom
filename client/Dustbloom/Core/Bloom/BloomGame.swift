@@ -138,6 +138,8 @@ struct BloomSave: Codable {
     // coin sacks bought today (BloomGame.coinSacksLeft)
     var sackDay = 0
     var sacksToday = 0
+    // the carnival isle (BloomCarnival.swift)
+    var carn = CarnivalState()
 
     init() {}
 
@@ -224,6 +226,7 @@ struct BloomSave: Codable {
         bestStreak = try c.decodeIfPresent(Int.self, forKey: .bestStreak) ?? 0
         sackDay = try c.decodeIfPresent(Int.self, forKey: .sackDay) ?? 0
         sacksToday = try c.decodeIfPresent(Int.self, forKey: .sacksToday) ?? 0
+        carn = try c.decodeIfPresent(CarnivalState.self, forKey: .carn) ?? CarnivalState()
     }
 }
 
@@ -251,6 +254,8 @@ enum BloomPanel: Equatable {
     case mastery
     case friends
     case merchant
+    case carnival
+    case booth(String)
 }
 
 struct BloomToast: Identifiable, Equatable {
@@ -304,6 +309,9 @@ final class BloomGame: ObservableObject {
         case hut(Int)
         case waystone(Int)
         case merchant
+        case balloon        // the carnival balloon: at home it flies there, on the carnival isle it flies back
+        case booth(String)
+        case dive           // a bubbling spot off the coral reef
     }
     /// The wandering merchant's deals while he is around (BloomPlay.swift).
     @Published var merchantDeals: [MerchantDeal] = []
@@ -333,6 +341,13 @@ final class BloomGame: ObservableObject {
     var onLevelGift: (() -> Void)?
     var onMastery: (() -> Void)?
     @Published var inDungeon = false
+    /// The carnival isle (BloomCarnival.swift): a booth game running now and the last one's result.
+    @Published var inCarnival = false
+    @Published var mini: MiniLive?
+    @Published var miniResult: MiniResult?
+    var onCarnival: ((Bool) -> Void)?
+    var onStartMini: ((String) -> Void)?
+    var onDive: (() -> Void)?
     var onBuildingPlaced: ((PlacedBuilding) -> Void)?
     var onCrafted: ((BuildKind, BItem, Bool) -> Void)?
     var onGoalClaimed: (() -> Void)?
@@ -918,6 +933,8 @@ final class BloomGame: ObservableObject {
             guard !s.slot else { return }
             s.slot = true
             showToast(BloomToast(title: tr("Ещё одно место в питомнике"), subtitle: tr("Теперь можно вырастить ещё одного блумлинга")))
+        case .carnival:
+            grantCarnivalPass()
         case .eventPass:
             refreshEvent()
             s.eventPass = eventKey

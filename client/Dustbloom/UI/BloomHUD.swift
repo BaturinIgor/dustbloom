@@ -193,13 +193,20 @@ struct BloomHUD: View {
                 topBar
                 if game.challenge != nil {
                     ChallengeBar().padding(.top, 8)
+                } else if game.mini != nil {
+                    MiniBar().padding(.top, 8)
+                } else if game.inCarnival {
+                    // the counters open the carnival panel: track, shop and the pass
+                    Button { game.panel = .carnival; Sfx.play(.select) } label: { CarnivalCounters() }
+                        .buttonStyle(.plain)
+                        .padding(.top, 8)
                 } else {
                 HStack(alignment: .top) {
                     GoalCard()
                     Spacer()
                     // one column: what you come back for; the rest lives in the menu
                     VStack(spacing: 10) {
-                        RoundIconButton(icon: "bloom_ui_menu", badge: 0, dot: game.canRebirth) { game.panel = .menu }
+                        RoundIconButton(icon: "bloom_ui_menu", badge: 0, dot: game.canRebirth || game.carnReadyCount > 0) { game.panel = .menu }
                         RoundIconButton(icon: "bloom_ui_calendar", badge: game.dailyReadyCount) { game.panel = .daily }
                         RoundIconButton(icon: "bloom_ui_event", badge: game.eventReadyCount) { game.panel = .event }
                         RoundIconButton(icon: "bloom_ui_tree", badge: game.talentPoints) { game.panel = .talents }
@@ -220,7 +227,7 @@ struct BloomHUD: View {
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 12) {
                         if let n = game.nearby { contextButton(n) }
-                        if !game.inDungeon { buildButton }
+                        if !game.inDungeon && game.mini == nil { buildButton }
                     }
                     Spacer()
                     bagButton
@@ -255,6 +262,10 @@ struct BloomHUD: View {
                 Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity)
                 ChallengeResultCard(result: r).transition(.scale(scale: 0.85).combined(with: .opacity))
             }
+            if let r = game.miniResult, game.panel == nil {
+                Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity)
+                MiniResultCard(result: r).transition(.scale(scale: 0.85).combined(with: .opacity))
+            }
             if game.reviveAsk && game.panel == nil {
                 Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity)
                 ReviveCard().transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -280,6 +291,7 @@ struct BloomHUD: View {
         .onChange(of: game.panel == nil) { _, closed in Sfx.play(closed ? .close : .open, volume: 0.6) }
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.reviveAsk)
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.challengeResult)
+        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.miniResult)
         .animation(.spring(response: 0.3, dampingFraction: 0.65), value: game.levelGift)
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.askNotify)
     }
@@ -425,6 +437,33 @@ struct BloomHUD: View {
                 }
             }
             .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))
+        case .balloon:
+            Button {
+                Sfx.play(.select)
+                if game.inCarnival { game.onCarnival?(false) } else { game.panel = .carnival }
+            } label: {
+                HStack(spacing: 6) {
+                    PixelIcon(name: "bloom_balloon", size: 28)
+                    OutlinedText(text: game.inCarnival ? tr("Домой") : tr("Карнавал"), size: 14)
+                }
+            }
+            .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))
+        case .booth(let id):
+            Button { game.panel = .booth(id); Sfx.play(.select) } label: {
+                HStack(spacing: 6) {
+                    PixelIcon(name: BloomCarnival.game(id)?.icon ?? "", size: 28)
+                    OutlinedText(text: tr(BloomCarnival.game(id)?.title ?? ""), size: 14)
+                }
+            }
+            .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))
+        case .dive:
+            Button { game.onDive?(); Sfx.play(.select) } label: {
+                HStack(spacing: 6) {
+                    PixelIcon(name: "bloom_icon_pearl", size: 26)
+                    OutlinedText(text: tr("Нырнуть"), size: 14)
+                }
+            }
+            .buttonStyle(BloomButtonStyle(color: BUI.green, edge: BUI.greenEdge))
         case .waystone(let id):
             Button { game.panel = .teleport(id); Sfx.play(.select) } label: {
                 HStack(spacing: 6) {
@@ -549,6 +588,8 @@ struct PanelHost: View {
         case .mastery: return tr("Мастерство")
         case .friends: return tr("Соседи")
         case .merchant: return tr("Бродячий торговец")
+        case .carnival: return tr("Карнавальный остров")
+        case .booth(let id): return tr(BloomCarnival.game(id)?.title ?? "")
         }
     }
 
@@ -580,6 +621,8 @@ struct PanelHost: View {
         case .mastery: MasteryView()
         case .friends: FriendsView()
         case .merchant: MerchantView()
+        case .carnival: CarnivalView()
+        case .booth(let id): BoothView(id: id)
         }
     }
 }
@@ -1464,6 +1507,7 @@ struct MenuView: View {
 
     var body: some View {
         VStack(spacing: 10) {
+            if game.carnivalUnlocked { carnivalBanner }
             LazyVGrid(columns: [GridItem(.fixed(156), spacing: 10), GridItem(.fixed(156), spacing: 10)], spacing: 10) {
                 tile("bloom_ui_book", tr("Альбом находок")) { game.panel = .album }
                 tile("bloom_ui_trophy", tr("Рекорды")) { game.panel = nil; BloomGameCenter.shared.open() }
@@ -1486,6 +1530,32 @@ struct MenuView: View {
             }
         }
         .frame(width: 322)
+    }
+
+    /// The carnival isle gets a wide banner of its own: it is a place to go, not a setting.
+    private var carnivalBanner: some View {
+        Button { Sfx.play(.select); game.panel = .carnival } label: {
+            ZStack(alignment: .topTrailing) {
+                HStack(spacing: 10) {
+                    PixelIcon(name: "bloom_balloon", size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        OutlinedText(text: tr("Карнавальный остров"), size: 15, color: BUI.gold, fixed: false)
+                        OutlinedText(text: tr("Игры, билетики и призы недели"), size: 11, color: BUI.cream, fixed: false)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14)
+                .frame(width: 322, height: 64)
+                .background(RoundedRectangle(cornerRadius: 16).fill(BUI.orange.opacity(0.55)))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(BUI.ink, lineWidth: 2.5))
+                if game.carnReadyCount > 0 {
+                    Circle().fill(BUI.green).frame(width: 16, height: 16)
+                        .overlay(Circle().stroke(BUI.ink, lineWidth: 2))
+                        .offset(x: -6, y: 6)
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func tile(_ icon: String, _ title: String, dot: Bool = false, _ action: @escaping () -> Void) -> some View {
@@ -1811,6 +1881,7 @@ struct DecorView: View {
         let cols = [GridItem(.fixed(150), spacing: 12), GridItem(.fixed(150), spacing: 12)]
         VStack(spacing: 8) {
             OutlinedText(text: tr("Встанет рядом с тобой"), size: 12, color: BUI.muted)
+            CarnivalDecorRow()
             LazyVGrid(columns: cols, spacing: 12) {
                 ForEach(BloomOffers.decor) { d in
                     VStack(spacing: 6) {

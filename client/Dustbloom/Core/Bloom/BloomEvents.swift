@@ -73,6 +73,7 @@ enum BloomEvents {
         HeroSkin(id: "ember", title: "Угольный", gems: 600),
         HeroSkin(id: "rose", title: "Розовый сад", gems: nil),     // level 10 bundle
         HeroSkin(id: "night", title: "Ночной", gems: nil),         // level 20 bundle
+        HeroSkin(id: "carnival", title: "Карнавальный", gems: nil), // carnival pass
     ]
 
     /// Monday 5 January 2026, local time: week 0.

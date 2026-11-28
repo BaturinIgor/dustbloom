@@ -63,6 +63,8 @@ PRODUCTS = [
     ("bloom.friend", "NON_CONSUMABLE", "3.99", "Island Friend", None, None),
     ("bloom.level10", "NON_CONSUMABLE", "4.99", "Level 10 Bundle", None, None),
     ("bloom.level20", "NON_CONSUMABLE", "9.99", "Level 20 Bundle", None, None),
+    # retention: the carnival isle's weekly pass
+    ("bloom.carnival", "CONSUMABLE", "3.99", "Carnival Pass", None, None),
 ]
 
 
@@ -193,7 +195,7 @@ def main():
         except SystemExit:
             shot = None
         if not shot:
-            name = "event.png" if pid == "bloom.eventpass" else "shop.png"
+            name = "event.png" if pid in ("bloom.eventpass", "bloom.carnival") else "shop.png"
             if pid in BUNDLES and os.path.exists(os.path.join(REVIEW_DIR, "bundles.png")):
                 name = "bundles.png"
             data = open(os.path.join(REVIEW_DIR, name), "rb").read()

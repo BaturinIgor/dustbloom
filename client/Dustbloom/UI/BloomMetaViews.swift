@@ -392,7 +392,7 @@ struct SkinsView: View {
                     .buttonStyle(BloomButtonStyle(color: game.gems >= g ? BUI.orange : BUI.panel, edge: game.gems >= g ? BUI.orangeEdge : BUI.ink))
                     .disabled(game.gems < g)
                 } else {
-                    OutlinedText(text: k.id == "mint" ? tr("Стартовый набор") : k.id == "rose" ? tr("Набор 10 уровня") : k.id == "night" ? tr("Набор 20 уровня") : tr("Пропуск события"),
+                    OutlinedText(text: k.id == "mint" ? tr("Стартовый набор") : k.id == "rose" ? tr("Набор 10 уровня") : k.id == "night" ? tr("Набор 20 уровня") : k.id == "carnival" ? tr("Карнавальный пропуск") : tr("Пропуск события"),
                                  size: 10.5, color: BUI.muted, fixed: false, lines: 2).frame(height: 38)
                 }
             }

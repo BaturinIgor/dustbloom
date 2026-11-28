@@ -9,6 +9,7 @@ enum ShopProduct: String, CaseIterable, Identifiable {
     case starter = "bloom.starter"        // non-consumable, once
     case slot = "bloom.slot"              // non-consumable, +1 Bloomling
     case eventPass = "bloom.eventpass"    // consumable, premium track of this week's event
+    case carnival = "bloom.carnival"      // consumable, carnival pass for this week
     case brave = "bloom.brave"            // non-consumable: +2 hearts, 100 dew
     case crafter = "bloom.crafter"        // non-consumable: crafting twice as fast
     case digger = "bloom.digger"          // non-consumable: golden shovel, dig rewards x2, 200 dew
@@ -44,6 +45,7 @@ enum ShopProduct: String, CaseIterable, Identifiable {
         case .starter: return 0.99
         case .slot: return 1.99
         case .eventPass: return 2.99
+        case .carnival: return 3.99
         case .brave: return 1.99
         case .crafter: return 4.99
         case .digger: return 2.99

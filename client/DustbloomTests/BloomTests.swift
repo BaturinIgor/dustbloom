@@ -79,4 +79,32 @@ final class BloomTests: XCTestCase {
         g.gainXP(BloomContent.xpToNext(l))
         XCTAssertEqual(g.level, l + 1)
     }
+
+    func testCarnivalLampsTicketsAndTrack() {
+        let g = BloomGame()
+        g.refreshCarnival()
+        XCTAssertEqual(g.s.carn.lamps, BloomCarnival.lampMax)
+        XCTAssertTrue(g.useLamp("tir"))
+        XCTAssertEqual(g.s.carn.lamps, BloomCarnival.lampMax - 1)
+        // a lantern comes back after its time
+        g.refillLamps(Date().addingTimeInterval(BloomCarnival.lampMinutes * 60 + 5))
+        XCTAssertEqual(g.s.carn.lamps, BloomCarnival.lampMax)
+        let r = g.finishMini("tir", score: 10)
+        XCTAssertEqual(r?.tickets, BloomCarnival.game("tir")!.base + 10 * BloomCarnival.game("tir")!.perPoint)
+        XCTAssertEqual(g.carnEarned, r?.tickets)
+        XCTAssertEqual(BloomCarnival.steps.count, BloomCarnival.free.count)
+        XCTAssertEqual(BloomCarnival.steps.count, BloomCarnival.premium.count)
+        XCTAssertEqual(BloomCarnival.steps, BloomCarnival.steps.sorted())
+        // the pass adds half again
+        g.grantCarnivalPass()
+        let r2 = g.finishMini("tir", score: 10)
+        XCTAssertEqual(r2?.bonus, r!.tickets / 2)
+        // the first step can be claimed once, not twice
+        g.s.carn.earned = BloomCarnival.steps[0]
+        let gems = g.s.gems
+        g.claimCarnival(0, premium: true)
+        XCTAssertEqual(g.s.gems, gems + BloomCarnival.premium[0].gems)
+        g.claimCarnival(0, premium: true)
+        XCTAssertEqual(g.s.gems, gems + BloomCarnival.premium[0].gems)
+    }
 }

@@ -190,6 +190,7 @@ HERO_SKINS = {
     'lilac': ('#ecd2ff', '#c89cf0', '#9a6cc8', '#ff8fc0', '#ffffff'),
     'ocean': ('#a8f0f0', '#5ccad0', '#2e98a4', '#ff8fa0', 'gem'),
     'ember': ('#ffc49a', '#f08a50', '#c45a2e', '#ff5a5a', 'fire2'),
+    'carnival': ('#ffd2ec', '#f593cc', '#c45c9e', '#ff6f91', 'gold'),
 }
 
 
@@ -1889,6 +1890,18 @@ def pet(kind, f):
         cv.disc(7, 10 - b, 4.2, 2.6, 't1'); cv.put(5, 8 - b, 't2'); cv.put(8, 7 - b, 't2')
         cv.disc(11.5, 10 - b, 2.6, 2.2, 'd3'); cv.put(14, 10 - b, 'ink'); cv.put(12, 9 - b, 'ink'); cv.put(11, 11 - b, 'cheek')
         cv.rect(5, 13, 5, 13, 't0'); cv.rect(10, 13, 10, 13, 't0')
+    elif kind == 'cat':
+        # a grey magician cat with a white chest, a red bow and a star wand
+        cv.disc(6.5, 10 - b, 4.4, 3, 'r2'); cv.disc(7.5, 10.5 - b, 2.4, 1.8, 'white')
+        cv.disc(11, 6.5 - b, 3.4, 3, 'r2'); cv.disc(11.5, 7.5 - b, 2, 1.4, 'white')
+        cv.put(8, 3 - b, 'r2'); cv.put(8, 2 - b, 'r2'); cv.put(9, 3 - b, 'r2')
+        cv.put(13, 3 - b, 'r2'); cv.put(13, 2 - b, 'r2'); cv.put(12, 3 - b, 'r2')
+        cv.put(8, 3 - b, 'cheek'); cv.put(13, 3 - b, 'cheek')
+        cv.put(10, 6 - b, 'ink'); cv.put(13, 6 - b, 'ink'); cv.put(11, 7 - b, 'cream_dd'); cv.put(14, 8 - b, 'cheek')
+        cv.put(10, 9 - b, 'canvas_r'); cv.put(12, 9 - b, 'canvas_r'); cv.put(11, 9 - b, 'berry_d')
+        cv.rect(2, 6 - f, 2, 9, 'r2'); cv.put(1, 5 - f, 'r2'); cv.put(3, 9, 'r2')
+        cv.rect(4, 13, 5, 13, 'r1'); cv.rect(9, 13, 10, 13, 'r1')
+        cv.rect(14, 9 - b, 14, 12 - b, 't0'); cv.put(14, 8 - b, 'gold_l'); cv.put(13, 8 - b, 'gold'); cv.put(15, 8 - b, 'gold'); cv.put(14, 7 - b, 'gold')
     else:  # owl
         cv.disc(8, 8 - b, 5, 5, 't1'); cv.disc(8, 9.5 - b, 3.4, 3, 't2')
         cv.disc(6, 6 - b, 1.8, 1.8, 'white'); cv.disc(10, 6 - b, 1.8, 1.8, 'white')
@@ -1930,10 +1943,11 @@ def decor_items():
         a = -_m.pi / 2 + k * 2 * _m.pi / 5
         cv.disc(6.5 + _m.cos(a) * 3.2, 6 + _m.sin(a) * 3.2, 1.6, 1.6, 'gold')
     cv.disc(6.5, 6, 2.4, 2.4, 'gold'); cv.put(6, 5, 'gold_l'); done(cv, 'statue')
+    carnival_decor()
 
 
 def folk():
-    for k in ('bee', 'fox', 'owl', 'hog'):
+    for k in ('bee', 'fox', 'owl', 'hog', 'cat'):
         for f in range(2):
             pet(k, f)
     decor_items()
@@ -1947,6 +1961,7 @@ def folk():
     flame_icon()
     content4()
     content5()
+    content6()
 
 
 # ---------------------------------------------------------------- automation: garden huts (plot + 3 levels), teleport stones
@@ -2467,6 +2482,256 @@ def content5():
         cv.rect(x + 10, y - 16, x + 10, y - 3, 't1'); cv.rect(x + 9, y - 19, x + 12, y - 16, 'r0'); cv.rect(x + 10, y - 18, x + 11, y - 17, 'fire2')
         cv.outline('ink')
         sprite('bloom_merchant_%d' % f, cv)
+
+
+def star5(cv, cx, cy, R, r, c, c2=None):
+    """A filled five-pointed star (point up); c2 shades its right half."""
+    pts = []
+    for k in range(10):
+        a = -math.pi / 2 + k * math.pi / 5
+        rad = R if k % 2 == 0 else r
+        pts.append((cx + math.cos(a) * rad, cy + math.sin(a) * rad))
+    for yy in range(int(cy - R) - 1, int(cy + R) + 2):
+        for xx in range(int(cx - R) - 1, int(cx + R) + 2):
+            px, py, inside = xx + 0.5, yy + 0.5, False
+            j = len(pts) - 1
+            for i in range(len(pts)):
+                xi, yi = pts[i]; xj, yj = pts[j]
+                if (yi > py) != (yj > py) and px < (xj - xi) * (py - yi) / (yj - yi) + xi:
+                    inside = not inside
+                j = i
+            if inside:
+                cv.put(xx, yy, c2 if (c2 and xx + 0.5 > cx + 0.6) else c)
+
+
+def carnival_decor():
+    """Carnival prizes for the islands: a carousel, a bunch of balloons, a candy stall."""
+    cv = Canvas(30, 30)                                       # carousel, symmetric round
+    x, gy = 15, 30 - BASE - 1
+    cv.disc(x, gy - 1, 13, 2.6, 'd1'); cv.disc(x, gy - 2, 12, 2, 'd3')
+    for px in (x - 9, x - 3, x + 3, x + 9):                   # poles with little horses
+        cv.rect(px, gy - 16, px, gy - 3, 'gold_d')
+    for px, c in ((x - 9, 'canvas_w'), (x + 3, 'cream'), (x - 3, 'gem_l'), (x + 9, 'canvas_w')):
+        cv.rect(px - 2, gy - 9, px + 2, gy - 7, c); cv.put(px + (2 if px < x else -2), gy - 10, c); cv.put(px, gy - 6, 'ink')
+    for k in range(-12, 13):                                  # striped cone roof
+        h = int(8 - abs(k) * 0.55)
+        c = 'canvas_r' if (k + 12) // 3 % 2 == 0 else 'canvas_w'
+        cv.rect(x + k, gy - 17 - h, x + k, gy - 17, c)
+    cv.rect(x - 12, gy - 17, x + 12, gy - 17, 'gold_d')
+    for k in range(-12, 13, 3):
+        cv.put(x + k, gy - 16, 'gold')
+    cv.rect(x, gy - 28, x, gy - 26, 'gold_d'); cv.disc(x, gy - 28, 1.4, 1.4, 'gold')
+    cv.outline('ink'); sprite('bloom_decor_carousel', cv)
+    cv = Canvas(16, 28)                                       # a bunch of balloons on strings
+    x, gy = 8, 28 - BASE - 1
+    for (bx, by) in ((4, 6), (12, 6), (8, 3), (8, 10)):
+        for yy in range(by + 4, gy - 4):
+            t = (yy - by - 4) / max(1, gy - 4 - by - 4)
+            cv.put(int(round(bx + (x - bx) * t)), yy, 'r1')
+    for (bx, by, c, cl) in ((4, 6, 'canvas_r', 'berry_l'), (12, 6, 'gem', 'gem_l'), (8, 3, 'gold', 'gold_l'), (8, 10, 'l2', 'l4')):
+        cv.disc(bx, by, 3.2, 3.6, c); cv.put(bx - 1, by - 2, cl); cv.put(bx, by + 4, c)
+    cv.rect(x - 2, gy - 4, x + 2, gy, 't1'); cv.rect(x - 2, gy - 4, x + 2, gy - 4, 't2')
+    cv.outline('ink'); sprite('bloom_decor_balloons', cv)
+    cv = Canvas(26, 26)                                       # candy stall: striped awning over a counter of sweets
+    x, gy = 13, 26 - BASE - 1
+    cv.rect(x - 10, gy - 8, x + 10, gy, 't1'); cv.rect(x - 10, gy - 8, x + 10, gy - 8, 't2')
+    for k, c in enumerate(('berry_l', 'gold', 'gem_l', 'l3', 'cream', 'gold', 'berry_l')):
+        cv.disc(x - 9 + k * 3, gy - 10, 1.2, 1.2, c)
+    cv.rect(x - 10, gy - 20, x - 10, gy - 9, 't0'); cv.rect(x + 10, gy - 20, x + 10, gy - 9, 't0')
+    for k in range(-11, 12):
+        c = 'cream' if (k + 11) // 3 % 2 == 0 else 'cream_d'
+        cv.rect(x + k, gy - 22, x + k, gy - 18 + (1 if (k + 11) % 3 == 1 else 0), c)
+    cv.rect(x - 11, gy - 23, x + 11, gy - 23, 'cream_dd')
+    cv.rect(x - 3, gy - 6, x + 3, gy - 3, 'canvas_w'); cv.rect(x - 1, gy - 5, x + 1, gy - 4, 'canvas_r')
+    cv.outline('ink'); sprite('bloom_decor_stall', cv)
+
+
+def content6():
+    """Late-island sights (ice, dive bubbles, spikes, updraft, cloud floor) and the carnival isle."""
+    # ice patch: see-through ice with light streaks
+    cv = Canvas(16, 16)
+    cv.rect(0, 0, 15, 15, 'ice', 170)
+    for k in range(-16, 16, 6):
+        for t in range(4):
+            xx, yy = k + t + 6, 12 - t * 2
+            if 0 <= xx < 16 and 0 <= yy < 16:
+                cv.put(xx, yy, 'ice_l', 210)
+    cv.put(3, 3, 'white'); cv.put(11, 8, 'white')
+    cv.rect(0, 15, 15, 15, 'ice_d', 200)
+    sprite('bloom_icefloor', cv)
+    # ice block with a chest frozen inside
+    cv = Canvas(18, 22)
+    x, gy = 9, 22 - BASE - 1
+    cv.rect(x - 7, gy - 15, x + 7, gy, 'ice'); cv.rect(x - 7, gy - 15, x + 7, gy - 13, 'ice_l')
+    cv.rect(x + 4, gy - 12, x + 7, gy, 'ice_d')
+    cv.rect(x - 4, gy - 8, x + 3, gy - 3, 'gold_d', 150); cv.rect(x - 4, gy - 8, x + 3, gy - 7, 't2', 150); cv.put(x, gy - 6, 'gold', 200)
+    cv.put(x - 5, gy - 11, 'white'); cv.put(x - 4, gy - 12, 'white'); cv.put(x - 5, gy - 10, 'white'); cv.put(x + 2, gy - 2, 'ice_l')
+    cv.rect(x - 7, gy, x + 7, gy, 'snow_d')
+    cv.outline('#3a6a98'); sprite('bloom_iceblock', cv)
+    # bubbles over a dive spot
+    for f in range(2):
+        cv = Canvas(16, 12)
+        cv.disc(7.5, 8, 6.5, 2.6, 'water_l', 150); cv.disc(7.5, 8, 4.6, 1.6, 'water_d', 160)
+        for (bx, by, r) in (((5, 4, 1.4), (10, 6, 1), (8, 1, 1)) if f == 0 else ((6, 6, 1), (10, 3, 1.4), (4, 1, 1))):
+            cv.disc(bx, by, r, r, 'white', 230); cv.put(int(bx - 0.5), int(by - 0.5), 'water_l')
+        sprite('bloom_bubbles_%d' % f, cv)
+    # spike trap: down / about to rise / up
+    for st in range(3):
+        cv = Canvas(16, 16)
+        cv.rect(1, 2, 14, 15, 'ruin_d'); cv.rect(1, 2, 14, 13, 'ruin'); cv.rect(2, 2, 13, 3, 'ruin_l')
+        for hx, hy in ((4, 6), (11, 6), (4, 11), (11, 11)):
+            cv.rect(hx - 1, hy - 1, hx + 1, hy, 'ink')
+            if st == 1:
+                cv.put(hx, hy - 1, 'bar')
+            elif st == 2:
+                for t in range(6):
+                    w = 1 if t < 3 else 0
+                    cv.rect(hx - w, hy - 1 - t, hx + w, hy - 1 - t, 'bar_l' if t > 3 else 'bar')
+                cv.put(hx + 1, hy - 1, 'bar_d')
+        cv.outline('ink'); sprite('bloom_spikes_%d' % st, cv)
+    # updraft pad: a swirl of wind on a cloud ring
+    for f in range(2):
+        cv = Canvas(16, 16)
+        cv.disc(7.5, 9, 7, 4.4, 'fluff_d'); cv.disc(7.5, 8.6, 5.6, 3.2, 'sky')
+        for k in range(3):
+            a = f * 1.0 + k * 2.09
+            cx, cy = 7.5 + math.cos(a) * 4, 8.6 + math.sin(a) * 2.4
+            cv.put(int(round(cx)), int(round(cy)), 'white'); cv.put(int(round(cx)), int(round(cy)) - 1, 'white')
+        for yy in range(1, 7):
+            cv.put(7 + ((yy + f) % 2), yy, 'white', 200)
+        cv.outline('#7a6aa8'); sprite('bloom_updraft_%d' % f, cv)
+    # cloud floor tile
+    cv = Canvas(16, 16)
+    cv.rect(0, 0, 15, 15, 'fluff'); cv.rect(0, 12, 15, 15, 'fluff_d')
+    for bx in (2, 7, 12):
+        cv.disc(bx, 12, 2.4, 1.6, 'fluff')
+    cv.put(4, 4, 'fluff_d'); cv.put(10, 7, 'fluff_d'); cv.put(12, 2, 'fluff_dd')
+    sprite('bloom_cloudfloor', cv)
+    # the carnival balloon: striped envelope, ropes, a wicker basket
+    cv = Canvas(26, 40)
+    x, gy = 13, 40 - BASE - 1
+    cv.rect(x - 4, gy - 5, x + 4, gy, 't1'); cv.rect(x - 4, gy - 5, x + 4, gy - 5, 't2'); cv.rect(x - 4, gy - 2, x + 4, gy - 2, 't0')
+    for k in range(-11, 12):
+        top = int(15 - math.sqrt(max(0, 121 - k * k)) * 1.25)
+        bot = int(15 + math.sqrt(max(0, 121 - k * k)) * 0.85)
+        c = 'canvas_r' if (k + 11) // 4 % 2 == 0 else 'canvas_w'
+        cv.rect(x + k, max(1, top), x + k, bot, c)
+    cv.rect(x - 3, 24, x + 3, 25, 'canvas_r')
+    for rx in (x - 4, x + 4):
+        for yy in range(25, gy - 5):
+            cv.put(rx + (1 if rx < x else -1) * (yy - 25) // 8, yy, 't0')
+    cv.put(x - 6, 6, 'white'); cv.put(x - 7, 8, 'white'); cv.put(x - 5, 5, 'white')
+    cv.rect(x - 11, 15, x + 11, 15, 'gold')
+    cv.outline('ink'); sprite('bloom_balloon', cv)
+    # carnival plaza: warm boards in two tones
+    for v in range(2):
+        cv = Canvas(16, 16)
+        cv.rect(0, 0, 15, 15, 'd3' if v == 0 else 'plank')
+        for yy in (3, 7, 11, 15):
+            cv.rect(0, yy, 15, yy, 'd2')
+        for k, yy in enumerate((1, 5, 9, 13)):
+            cv.put((k * 5 + v * 3) % 16, yy, 'd2')
+        sprite('bloom_cfloor_%d' % v, cv)
+    cv = Canvas(16, 16)                                       # picket fence
+    for px in (1, 5, 9, 13):
+        cv.rect(px, 5, px + 2, 15, 'canvas_w'); cv.put(px + 1, 4, 'canvas_w'); cv.rect(px + 2, 6, px + 2, 15, 'cotton_d')
+    cv.rect(0, 8, 15, 9, 'canvas_r')
+    cv.outline('ink'); sprite('bloom_cfence', cv)
+    cv = Canvas(16, 9)                                        # string of flags
+    for xx in range(16):
+        cv.put(xx, 1 + (2 if 4 <= xx <= 11 else (1 if 2 <= xx <= 13 else 0)), 'ink')
+    for fx_, c in ((3, 'canvas_r'), (8, 'gold'), (12, 'gem')):
+        base = 2 + (2 if 4 <= fx_ <= 11 else 1)
+        for t in range(4):
+            cv.rect(fx_ - (2 - t // 2), base + t, fx_ + (2 - t // 2), base + t, c)
+    sprite('bloom_bunting', cv)
+    # three booths: a striped tent with a counter and a sign of its game
+    for name, (c1, c2, sign) in (('tir', ('canvas_r', 'canvas_w', 'duck')), ('candy', ('cream_d', 'gold_l', 'candy')), ('race', ('gem', 'canvas_w', 'star'))):
+        cv = Canvas(34, 36)
+        x, gy = 17, 36 - BASE - 1
+        cv.rect(x - 13, gy - 12, x + 13, gy, 't1'); cv.rect(x - 13, gy - 12, x + 13, gy - 11, 't2'); cv.rect(x - 13, gy - 4, x + 13, gy - 4, 't0')
+        cv.rect(x - 12, gy - 24, x - 11, gy - 12, 't0'); cv.rect(x + 11, gy - 24, x + 12, gy - 12, 't0')
+        cv.rect(x - 10, gy - 22, x + 10, gy - 13, 'obs', 200)
+        for k in range(-15, 16):
+            h = int(9 - abs(k) * 0.4)
+            c = c1 if (k + 15) // 3 % 2 == 0 else c2
+            cv.rect(x + k, gy - 24 - h, x + k, gy - 24 + (1 if (k + 15) % 3 == 1 else 0), c)
+        cv.rect(x - 15, gy - 24, x + 15, gy - 24, 'gold_d')
+        cv.rect(x, gy - 35, x, gy - 33, 't0'); cv.rect(x + 1, gy - 35, x + 3, gy - 34, c1)
+        sx, sy = x, gy - 17
+        if sign == 'duck':
+            cv.disc(sx, sy, 3.4, 2.4, 'gold'); cv.disc(sx + 2, sy - 3, 1.8, 1.8, 'gold'); cv.put(sx + 4, sy - 3, 'iron'); cv.put(sx + 2, sy - 4, 'ink')
+        elif sign == 'candy':
+            cv.disc(sx, sy, 2.6, 2.6, 'berry_l'); cv.put(sx - 1, sy - 1, 'white')
+            cv.rect(sx - 5, sy - 1, sx - 3, sy + 1, 'gold'); cv.rect(sx + 3, sy - 1, sx + 5, sy + 1, 'gold')
+        else:
+            star5(cv, sx + 0.5, sy, 4.6, 2, 'star', 'star_d')
+        for k in range(-11, 12, 4):
+            cv.put(x + k, gy - 8, 'gold')
+        cv.outline('ink'); sprite('bloom_booth_' + name, cv)
+    # shooting gallery targets: a duck, a golden duck, a bomb
+    for nm, (b, bl) in (('bloom_target_0', ('gold', 'gold_l')), ('bloom_target_gold', ('honey', 'white'))):
+        cv = Canvas(16, 16)
+        cv.disc(7, 10, 5, 3.6, b); cv.disc(10, 5, 3, 3, b); cv.put(13, 5, 'iron'); cv.put(14, 5, 'iron'); cv.put(10, 4, 'ink')
+        cv.put(5, 8, bl); cv.put(9, 3, bl); cv.rect(3, 13, 11, 14, 't1')
+        if nm.endswith('gold'):
+            cv.rect(8, 0, 12, 1, 'gold_l'); cv.put(8, 0, 'honey_d'); cv.put(10, 0, 'honey_d'); cv.put(12, 0, 'honey_d')   # a little crown
+            cv.put(2, 3, 'white'); cv.put(1, 4, 'gold_l'); cv.put(3, 4, 'gold_l'); cv.put(2, 5, 'gold_l'); cv.put(5, 11, 'white')
+        cv.outline('ink'); sprite(nm, cv)
+    cv = Canvas(16, 16)
+    cv.disc(7.5, 9.5, 5, 5, 'obs_d'); cv.put(5, 7, 'obs_l'); cv.put(6, 6, 'obs_l')
+    cv.rect(8, 3, 9, 4, 'r1'); cv.put(10, 2, 't1'); cv.put(11, 1, 'fire1'); cv.put(12, 0, 'fire2')
+    cv.outline('ink'); sprite('bloom_bomb', cv)
+    # candies: three wrapped sweets and a bitter one
+    for k, (c, cl) in enumerate((('berry', 'berry_l'), ('gem', 'gem_l'), ('l2', 'l4'))):
+        cv = Canvas(14, 10)
+        cv.disc(6.5, 4.5, 3, 3, c); cv.put(5, 3, cl); cv.put(6, 2, 'white')
+        cv.rect(1, 3, 2, 6, c); cv.put(0, 2, c); cv.put(0, 7, c); cv.rect(11, 3, 12, 6, c); cv.put(13, 2, c); cv.put(13, 7, c)
+        cv.outline('ink'); sprite('bloom_candy_%d' % k, cv)
+    cv = Canvas(14, 10)
+    cv.disc(6.5, 4.5, 3, 3, 'obs'); cv.put(5, 3, 'obs_l')
+    cv.rect(1, 3, 2, 6, 'obs'); cv.rect(11, 3, 12, 6, 'obs'); cv.put(6, 5, 'l1'); cv.put(8, 4, 'l1')
+    cv.outline('ink'); sprite('bloom_candy_bad', cv)
+    # race spark: a glowing star, two frames
+    for f in range(2):
+        cv = Canvas(13, 13)
+        r = 5 if f == 0 else 4
+        for t in range(-r, r + 1):
+            cv.put(6 + t, 6, 'star'); cv.put(6, 6 + t, 'star')
+        cv.disc(6, 6, 2.4 + f * 0.4, 2.4 + f * 0.4, 'star_d'); cv.disc(6, 6, 1.4, 1.4, 'white')
+        cv.outline('#c88a20'); sprite('bloom_spark_%d' % f, cv)
+    # dive: a jellyfish (two frames) and a scallop shell
+    for f in range(2):
+        cv = Canvas(16, 16)
+        cv.disc(7.5, 5, 5.4, 4, 'lilac'); cv.rect(2, 5, 13, 6, 'lilac'); cv.put(5, 3, 'white'); cv.put(6, 2, 'white')
+        for tx in (4, 7, 10):
+            for yy in range(7, 14):
+                cv.put(tx + ((yy + f + tx) // 2) % 2, yy, 'fluff_dd')
+        cv.put(6, 5, 'ink'); cv.put(9, 5, 'ink')
+        cv.outline('ink'); sprite('bloom_jelly_%d' % f, cv)
+    cv = Canvas(14, 12)
+    for t in range(6):
+        cv.rect(7 - t - 1, 2 + t, 6 + t + 1, 2 + t, 'shell')
+    for rx in (3, 5, 7, 9, 11):
+        cv.rect(rx, 4 + abs(7 - rx) // 3, rx, 7, 'shell_d')
+    cv.rect(5, 8, 8, 9, 'shell_d')
+    cv.outline('ink'); sprite('bloom_shell', cv)
+    # interface icons, 24 px: carnival ticket and paper lantern
+    cv = Canvas(24, 24)
+    cv.rect(2, 6, 21, 17, 'canvas_r'); cv.rect(2, 6, 21, 7, 'berry_l')
+    cv.disc(2, 11.5, 1.6, 1.8, 'ink'); cv.disc(21, 11.5, 1.6, 1.8, 'ink')
+    for yy in range(8, 16, 2):
+        cv.put(16, yy, 'canvas_w')
+    star5(cv, 9.5, 12, 4.8, 2.1, 'gold', 'gold_d')
+    cv.outline('ink')
+    sprite('bloom_icon_ticket', cv)
+    cv = Canvas(24, 24)
+    cv.rect(10, 1, 13, 3, 'gold_d'); cv.rect(11, 0, 12, 0, 't0')
+    cv.disc(11.5, 12, 7.5, 7.5, 'canvas_r'); cv.disc(11.5, 12, 4.4, 6, 'fire1'); cv.disc(11.5, 12.5, 2.4, 3.4, 'fire2')
+    for yy in (7, 12, 17):
+        cv.rect(5, yy, 18, yy, 'berry_d')
+    cv.rect(8, 4, 15, 5, 'gold'); cv.rect(8, 19, 15, 20, 'gold'); cv.rect(11, 21, 12, 23, 'gold_d')
+    cv.outline('ink'); sprite('bloom_icon_lamp', cv)
 
 
 if __name__ == '__main__':

@@ -231,6 +231,9 @@ final class BloomScene: SKScene {
         game.onBuildingPlaced = { [weak self] b in self?.addBuildingNode(b, animated: true) }
         game.onIslandBought = { [weak self] id in self?.bloom(id) }
         game.onEnterDungeon = { [weak self] id in self?.enterDungeon(id) }
+        game.onCarnival = { [weak self] go in if go { self?.enterCarnival() } else { self?.leaveCarnival() } }
+        game.onStartMini = { [weak self] id in self?.startMini(id) }
+        game.onDive = { [weak self] in self?.startDive() }
         game.onCrafted = { [weak self] k, item, lucky in self?.crafted(k, item, lucky) }
         game.onGoalClaimed = { [weak self] in self?.goalFX() }
         game.onHelperAdded = { [weak self] c in self?.addHelper(c, animated: true) }
@@ -248,6 +251,7 @@ final class BloomScene: SKScene {
         setUpLife()
         placeCaves()
         placeFolk()
+        placeIsles()
         for d in game.s.decor { addDecorNode(d, animated: false) }
         game.placeDecorCell = { [weak self] in self?.findBuildCell() }
         game.onDecorPlaced = { [weak self] d in self?.addDecorNode(d, animated: true) }
@@ -286,6 +290,15 @@ final class BloomScene: SKScene {
         // -bloomDungeon burrow|cave|crypt|grotto|forge: walk into that cave 3 s after start
         if let dn = UserDefaults.standard.string(forKey: "bloomDungeon") {
             run(.sequence([.wait(forDuration: 3), .run { [weak self] in self?.enterDungeon(dn) }]))
+        }
+        // -bloomCarnival [tir|candy|race]: fly to the carnival 3 s after start, then play that booth
+        if let cg = UserDefaults.standard.string(forKey: "bloomCarnival") {
+            run(.sequence([.wait(forDuration: 3), .run { [weak self] in self?.enterCarnival() },
+                           .wait(forDuration: 2), .run { [weak self] in if BloomCarnival.game(cg) != nil { self?.startMini(cg) } }]))
+        }
+        // -bloomIsle ice|dive|cache|cloud: stand at that late-island sight (needs the island, e.g. -bloomAll)
+        if let isle = UserDefaults.standard.string(forKey: "bloomIsle") {
+            run(.sequence([.wait(forDuration: 2.5), .run { [weak self] in self?.debugIsle(isle) }]))
         }
         // -bloomGoTo npc:olha|puzzle:p1 : stand next to that islander or puzzle (needs its island, e.g. -bloomAll)
         if let to = UserDefaults.standard.string(forKey: "bloomGoTo") {
@@ -483,7 +496,7 @@ final class BloomScene: SKScene {
     }
 
     private func freeCell(_ c: Cell) -> Bool {
-        res[c] == nil && buildingNodes[c] == nil && flowers[c] == nil && !chests.contains(where: { $0.cell == c }) && !digSpots.contains(where: { $0.cell == c }) && !caveCells.contains(c) && !folkCells.contains(c) && decorNodes[c] == nil && !nearBridge.contains(c) && land.contains(c) && !bridgeCells.contains(c)
+        res[c] == nil && buildingNodes[c] == nil && flowers[c] == nil && !chests.contains(where: { $0.cell == c }) && !digSpots.contains(where: { $0.cell == c }) && !caveCells.contains(c) && !propCells.contains(c) && !folkCells.contains(c) && decorNodes[c] == nil && !nearBridge.contains(c) && land.contains(c) && !bridgeCells.contains(c)
     }
 
     private func randomKind(_ id: Int) -> GatherKind {
@@ -633,7 +646,7 @@ final class BloomScene: SKScene {
     private func bloom(_ id: Int) {
         happeningMeter += 8
         run(.sequence([.wait(forDuration: 0.8), .run { [weak self] in self?.coinRain() }]))
-        run(.sequence([.wait(forDuration: 1.6), .run { [weak self] in self?.placeCaves(); self?.placeFolk() }]))
+        run(.sequence([.wait(forDuration: 1.6), .run { [weak self] in self?.placeCaves(); self?.placeFolk(); self?.placeIsles() }]))
         guard let dust = islandNodes[id] else { return }
         // wave starts at the bridge the hero is next to
         var start = heroPos
@@ -1143,6 +1156,10 @@ final class BloomScene: SKScene {
     // MARK: - input
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if miniLayer != nil {
+            for t in touches { tapMini(t.location(in: cam)) }
+            return
+        }
         guard stickTouch == nil, let t = touches.first else { return }
         stickTouch = t
         stickOrigin = t.location(in: cam)
@@ -1245,7 +1262,7 @@ final class BloomScene: SKScene {
         }
         if demo && fishing == nil { autopilot() }
         updateFishing(dt)
-        moveHero(dt)
+        if flight != nil { updateFlight(dt) } else if miniLayer != nil { stickVec = .zero; vel = .zero } else { moveHero(dt) }
         mine(dt)
         updateDrops(dt)
         updateGolden(dt)
@@ -1266,6 +1283,8 @@ final class BloomScene: SKScene {
         updateHappenings(dt)
         updateLife(dt)
         updatePlay(dt)
+        updateIsles(dt)
+        updateMini(dt)
 
         spawnTimer += dt
         if spawnTimer > game.respawnInterval {
@@ -1314,7 +1333,9 @@ final class BloomScene: SKScene {
         // ease towards the stick: quick to start (about 0.1 s), a touch softer to stop
         let speed: CGFloat = 54 * game.runSpeed * windBoost * (riding ? 1.45 : 1) * min(1, len * 1.35)
         let want = len > 0.15 ? CGVector(dx: stickVec.dx / len * speed, dy: stickVec.dy / len * speed) : .zero
-        let ease = 1 - exp(-CGFloat(dt) * (len > 0.15 ? 22 : 16))
+        // tundra ice: the hero keeps sliding and turns slowly
+        let onIce = !iceCells.isEmpty && iceCells.contains(heroCell) && !riding
+        let ease = 1 - exp(-CGFloat(dt) * (onIce ? 2.4 : (len > 0.15 ? 22 : 16)))
         if dashLeft > 0 {
             dashLeft -= dt
             vel = CGVector(dx: dashDir.dx * 175, dy: dashDir.dy * 175)
@@ -1323,7 +1344,9 @@ final class BloomScene: SKScene {
             vel.dx += (want.dx - vel.dx) * ease
             vel.dy += (want.dy - vel.dy) * ease
         }
-        if len <= 0.15, hypot(vel.dx, vel.dy) < 2 { vel = .zero }
+        if len <= 0.15, hypot(vel.dx, vel.dy) < (onIce ? 0.6 : 2) { vel = .zero }
+        if onIce { iceTrail(dt) }
+        if dashLeft > 0 { dashIntoIce() }
         let moving = hypot(vel.dx, vel.dy) > 6
         animClock += dt
         // a slight lean into the run, back upright when standing
@@ -1807,8 +1830,15 @@ final class BloomScene: SKScene {
     }
 
     private func updateNearby() {
+        if carnival || miniId != nil {
+            let n = miniId != nil ? nil : carnivalNearby()
+            if n != game.nearby { game.nearby = n }
+            return
+        }
         var n: BloomGame.Nearby?
         var best: CGFloat = 22
+        if let b = homeBalloon, hypot(b.position.x - heroPos.x, b.position.y - heroPos.y) < 24 { n = .balloon; best = 20 }
+        if diveReady(within: 24) { n = .dive; best = 18 }
         for (b, node) in buildingNodes.values {
             let d = hypot(node.position.x - heroPos.x, node.position.y - heroPos.y)
             if d < best { best = d; n = .building(b.kind) }
@@ -1980,8 +2010,8 @@ final class BloomScene: SKScene {
                          v: CGVector(dx: -facing * CGFloat.random(in: 20...34), dy: CGFloat.random(in: -4...6)), life: 0.5, gravity: false)
             }
         }
-        guard dungeon == nil else { return }
-        guard happeningMeter >= happeningAt, fishing == nil, goldenLeft <= 0, dungeon == nil else { return }
+        guard !away else { return }
+        guard happeningMeter >= happeningAt, fishing == nil, goldenLeft <= 0, !away else { return }
         happeningMeter = 0
         happeningAt = Int.random(in: 18...30)
         var pool = ["flock", "golden", "coins", "wind", "meteor", "treasure", "thief", "thief", "merchant"]
@@ -2189,6 +2219,15 @@ final class BloomScene: SKScene {
 
     /// Night strength 0...1 and the tint for the time of day.
     private func applyDayLight() {
+        if carnival {
+            nightOverlay.color = UIColor(red: 0.22, green: 0.1, blue: 0.4, alpha: 1)
+            nightOverlay.alpha = 0.2
+            nightOverlay.isHidden = false
+            heroLight.alpha = 0.5
+            heroLight.isHidden = false
+            nightLevel = 0
+            return
+        }
         if dungeon != nil {
             nightOverlay.color = UIColor(red: 0.1, green: 0.06, blue: 0.2, alpha: 1)
             nightOverlay.alpha = 0.24
@@ -2275,7 +2314,7 @@ final class BloomScene: SKScene {
         lifeTimer += dt
         if lifeTimer > 0.5 { lifeTimer = 0; applyDayLight() }
         heroLight.position = CGPoint(x: hero.position.x, y: hero.position.y + 8)
-        guard dungeon == nil else { return }   // no birds, fish or fireflies in a cave
+        guard !away else { return }   // no birds, fish or fireflies in a cave or at the carnival
         let hw = size.width / zoom / 2, hh = size.height / zoom / 2
         let c = cam.position
 
@@ -2410,7 +2449,7 @@ final class BloomScene: SKScene {
     private var digging = false
 
     private func updateDig(_ dt: TimeInterval) {
-        guard dungeon == nil else { return }
+        guard !away else { return }
         digTimer -= dt
         if digTimer <= 0 {
             digTimer = BloomBalance.shared.digEvery * Double.random(in: 0.8...1.3)
@@ -2575,7 +2614,7 @@ final class BloomScene: SKScene {
         let cap = min(6, 1 + game.owned.count / 2)
         if foeTimer <= 0 {
             foeTimer = (nightLevel > 0.6 ? 14 : 28) * Double.random(in: 0.8...1.2)
-            if foes.count < cap, game.foesOn, !fainted, dungeon == nil { spawnFoe() }
+            if foes.count < cap, game.foesOn, !fainted, !away { spawnFoe() }
         }
         for f in foes { moveFoe(f, dt) }
     }
@@ -2864,7 +2903,7 @@ final class BloomScene: SKScene {
     }
 
     private func enterDungeon(_ id: String) {
-        guard dungeon == nil, let d = BloomDungeons.byId(id), !fainted else { return }
+        guard !away, let d = BloomDungeons.byId(id), !fainted else { return }
         dungeon = d
         revivedThisRun = false
         game.inDungeon = true
@@ -3280,7 +3319,7 @@ final class BloomScene: SKScene {
         guard let n = petNode else { return }
         var target = CGPoint(x: heroPos.x - facing * 13, y: heroPos.y - 2)
         petLook -= dt
-        if petFlower == nil, petLook <= 0, dungeon == nil {
+        if petFlower == nil, petLook <= 0, !away {
             petLook = 0.6
             let hc = heroCell
             var best: (Cell, CGFloat)?
@@ -3345,7 +3384,7 @@ final class BloomScene: SKScene {
                                          UIColor(red: 0.8, green: 0.55, blue: 1, alpha: 1), UIColor(red: 1, green: 0.65, blue: 0.3, alpha: 1)]
 
     private func roomy(_ c: Cell, _ set: Set<Cell>) -> Bool {
-        set.contains(c) && !nearBridge.contains(c) && !bridgeCells.contains(c) && buildingNodes[c] == nil && !caveCells.contains(c) && !folkCells.contains(c)
+        set.contains(c) && !nearBridge.contains(c) && !bridgeCells.contains(c) && buildingNodes[c] == nil && !caveCells.contains(c) && !propCells.contains(c) && !folkCells.contains(c)
             && !caves.values.contains { abs($0.cell.x - c.x) <= 1 && abs($0.cell.y - c.y) <= 1 }
     }
 
@@ -3502,7 +3541,7 @@ final class BloomScene: SKScene {
     }
 
     private func updateFolk(_ dt: TimeInterval) {
-        guard dungeon == nil else { return }
+        guard !away else { return }
         folkTimer += dt
         if folkTimer > 1 {
             folkTimer = 0
@@ -3664,7 +3703,7 @@ final class BloomScene: SKScene {
     private var chGoldenAt: TimeInterval = 0
 
     private func startChallengeRun() {
-        guard dungeon == nil, !chActive else { return }
+        guard !away, !chActive else { return }
         if fishing != nil { endFishing() }
         chActive = true
         chRNG = SeededRNG(game.challengeSeed)
@@ -3836,7 +3875,7 @@ final class BloomScene: SKScene {
     }
 
     private func teleport(to id: Int) {
-        guard let w = stoneNodes[id], dungeon == nil, !fainted else { return }
+        guard let w = stoneNodes[id], !away, !fainted else { return }
         Sfx.play(.chest, volume: 0.6)
         buzz(light)
         veil {
@@ -3954,7 +3993,7 @@ final class BloomScene: SKScene {
             return
         }
         goldenNext -= dt
-        if goldenNext <= 0, dungeon == nil { startGolden() }
+        if goldenNext <= 0, !away { startGolden() }
     }
 
     // MARK: - guide arrow (show, don't tell: points at what the current goal needs)
@@ -4180,6 +4219,7 @@ final class BloomScene: SKScene {
     private var demoMarketAt: TimeInterval = 0
     private func autopilot() {
         if dungeon != nil { dungeonPilot(); return }
+        if carnival { carnivalPilot(); return }
         if game.panel != nil { stickVec = .zero; return }
         if now < demoPause { stickVec = .zero; return }
         if game.goalDone { game.claimGoal(); demoPause = now + 1.2; return }
@@ -4374,7 +4414,7 @@ final class BloomScene: SKScene {
     static let mountLevel = 7
 
     private func updateRide(_ dt: TimeInterval, moving: Bool) {
-        let canRide = game.level >= Self.mountLevel && dungeon == nil && !chActive && fishing == nil && !fainted
+        let canRide = game.level >= Self.mountLevel && !away && !chActive && fishing == nil && !fainted
         if moving { runFor += dt; stillFor = 0 } else { stillFor += dt; runFor = 0 }
         if !riding, canRide, runFor > 0.9 { mount(true) }
         else if riding, !canRide || swinging || digging || stillFor > 0.45 { mount(false) }
@@ -4453,7 +4493,7 @@ final class BloomScene: SKScene {
         let dx = t.pos.x - heroPos.x, dy = t.pos.y - heroPos.y
         let d = hypot(dx, dy)
         if d < 9 { catchThief(t); return }
-        if t.left <= 0 || dungeon != nil {
+        if t.left <= 0 || away {
             // digs away
             thief = nil
             puff(at: t.pos, n: 8)
@@ -4542,7 +4582,7 @@ final class BloomScene: SKScene {
     }
 
     private func updateMerchant() {
-        guard let m = merchant, now > m.until || dungeon != nil else { return }
+        guard let m = merchant, now > m.until || away else { return }
         merchant = nil
         if game.panel == .merchant { game.panel = nil }
         game.merchantDeals = []
@@ -4561,6 +4601,949 @@ final class BloomScene: SKScene {
             game.bump("dashtip")
             game.showToast(BloomToast(title: tr("Рывок"), subtitle: tr("Резко смахни пальцем, и герой рванёт в ту сторону")))
         }
+    }
+
+
+    // MARK: - late islands: tundra ice, reef dives, ruin traps and caches, cloud updraft (BloomIsles.swift)
+
+    /// Cells taken by fixed props (balloon, dive marks, traps, pads): nothing else spawns there.
+    private var propCells = Set<Cell>()
+    private var carnival = false
+    private var away: Bool { dungeon != nil || carnival }
+    private var islesPlaced = Set<Int>()
+
+    private var iceCells = Set<Cell>()
+    private var iceBlocks: [(cell: Cell, node: SKSpriteNode)] = []
+    private var iceBlockAt: TimeInterval = 8
+    private var iceTrailClock: TimeInterval = 0
+    private var diveSpots: [(cell: Cell, node: SKSpriteNode, readyAt: TimeInterval)] = []
+    private var traps: [(cell: Cell, node: SKSpriteNode, phase: TimeInterval, state: Int)] = []
+    private var cacheCell: Cell?
+    private var cacheAt: TimeInterval = 20
+    private var pingAt: TimeInterval = 0
+    private var updraft: (from: SKSpriteNode, back: SKSpriteNode, chest: SKSpriteNode)?
+    private var skyCells: [Cell] = []
+    private var skyChestAt: TimeInterval = 0
+    private var flight: (from: CGPoint, to: CGPoint, t: TimeInterval, dur: TimeInterval)?
+    private var flightReady: TimeInterval = 0
+    private var homeBalloon: SKSpriteNode?
+
+    private func placeIsles() {
+        placeBalloon()
+        for id in [BloomIsles.tundra, BloomIsles.reef, BloomIsles.ruins, BloomIsles.clouds]
+        where game.owned.contains(id) && !islesPlaced.contains(id) && id < game.world.islands.count {
+            islesPlaced.insert(id)
+            switch id {
+            case BloomIsles.tundra: placeIce()
+            case BloomIsles.reef: placeDiveSpots()
+            case BloomIsles.ruins: placeTraps()
+            default: placeUpdraft()
+            }
+        }
+    }
+
+    /// Island cells sorted the same way every launch, so props never move between sessions.
+    private func stableCells(_ id: Int) -> [Cell] { cells(of: id).sorted { ($0.y, $0.x) < ($1.y, $1.x) } }
+
+    private func groundSprite(_ name: String, at c: Cell, z: CGFloat = -995) -> SKSpriteNode {
+        let n = SKSpriteNode(texture: tex(name))
+        n.anchorPoint = .zero
+        n.position = CGPoint(x: CGFloat(c.x) * T, y: CGFloat(c.y) * T)
+        n.zPosition = z
+        world.addChild(n)
+        return n
+    }
+
+    // tundra: two patches of ice and blocks that only a dash breaks
+    private func placeIce() {
+        let cs = stableCells(BloomIsles.tundra)
+        let set = Set(cs)
+        guard cs.count > 12 else { return }
+        for center in [cs[cs.count / 3], cs[cs.count * 2 / 3]] {
+            for c in cs where abs(c.x - center.x) + abs(c.y - center.y) <= 2 && !nearBridge.contains(c) && !bridgeCells.contains(c) && set.contains(c) {
+                guard !iceCells.contains(c) else { continue }
+                iceCells.insert(c)
+                let n = groundSprite("bloom_icefloor", at: c)
+                n.alpha = 0.92
+            }
+        }
+        for _ in 0..<2 { spawnIceBlock() }
+    }
+
+    private func spawnIceBlock() {
+        guard iceBlocks.count < 3 else { return }
+        let cands = cells(of: BloomIsles.tundra).filter { freeCell($0) && hypot(basePoint($0).x - heroPos.x, basePoint($0).y - heroPos.y) > 30 }
+        guard let c = cands.randomElement() else { return }
+        clearCell(c)
+        let n = SKSpriteNode(texture: tex("bloom_iceblock"))
+        n.anchorPoint = CGPoint(x: 0.5, y: 2 / n.size.height)
+        let p = basePoint(c)
+        n.position = p
+        n.zPosition = 500 - p.y
+        n.setScale(0.2)
+        world.addChild(n)
+        n.run(.scale(to: 1, duration: 0.25))
+        n.run(.repeatForever(.sequence([.wait(forDuration: Double.random(in: 2...4)), .colorize(with: .white, colorBlendFactor: 0.35, duration: 0.12),
+                                         .colorize(withColorBlendFactor: 0, duration: 0.3)])))
+        propCells.insert(c)
+        iceBlocks.append((c, n))
+    }
+
+    private func iceTrail(_ dt: TimeInterval) {
+        iceTrailClock -= dt
+        guard iceTrailClock <= 0, hypot(vel.dx, vel.dy) > 20 else { return }
+        iceTrailClock = 0.09
+        particle("bloom_fx_spark", at: CGPoint(x: heroPos.x + CGFloat.random(in: -3...3), y: heroPos.y), v: CGVector(dx: -vel.dx * 0.1, dy: 4), life: 0.35, gravity: false)
+    }
+
+    private func dashIntoIce() {
+        guard let i = iceBlocks.firstIndex(where: { hypot($0.node.position.x - heroPos.x, $0.node.position.y + 4 - heroPos.y) < 11 }) else { return }
+        let b = iceBlocks.remove(at: i)
+        propCells.remove(b.cell)
+        let p = b.node.position
+        b.node.removeAllActions()
+        b.node.run(.sequence([.group([.scale(to: 1.4, duration: 0.08), .fadeOut(withDuration: 0.12)]), .removeFromParent()]))
+        for _ in 0..<14 {
+            particle("bloom_fx_chip", at: CGPoint(x: p.x, y: p.y + 8), v: CGVector(dx: CGFloat.random(in: -50...50), dy: CGFloat.random(in: 10...45)), life: 0.55)
+        }
+        floatText(tr("Дзынь!"), at: CGPoint(x: p.x, y: p.y + 22), color: UIColor(red: 0.7, green: 0.92, blue: 1, alpha: 1), size: 8)
+        for (it, n) in game.iceBlockLoot() { emit(it, n, from: CGPoint(x: p.x, y: p.y + 4), maxPieces: 4, spread: 16) }
+        shake(3)
+        hitStop(0.05)
+        buzz(heavy)
+        Sfx.play(.slam, volume: 0.5)
+        Sfx.play(.sparkle, volume: 0.6)
+    }
+
+    // reef: bubbling spots in the water by the shore
+    private func placeDiveSpots() {
+        let cs = stableCells(BloomIsles.reef)
+        var picked: [Cell] = []
+        for c in cs.reversed() {
+            for d in [Cell(x: 0, y: 1), Cell(x: 1, y: 0), Cell(x: -1, y: 0), Cell(x: 0, y: -1)] {
+                let w = Cell(x: c.x + d.x, y: c.y + d.y)
+                guard !land.contains(w), !bridgeCells.contains(w), !nearBridge.contains(c),
+                      !picked.contains(where: { abs($0.x - w.x) + abs($0.y - w.y) < 6 }) else { continue }
+                // open water around it: no other island right there
+                let clear = (-1...1).allSatisfy { dx in (-1...1).allSatisfy { dy in
+                    let q = Cell(x: w.x + dx, y: w.y + dy)
+                    return !land.contains(q) || cellIsland[q] == BloomIsles.reef
+                } }
+                if clear { picked.append(w); break }
+            }
+            if picked.count == 2 { break }
+        }
+        for w in picked {
+            let n = SKSpriteNode(texture: tex("bloom_bubbles_0"))
+            n.position = CGPoint(x: CGFloat(w.x) * T + 8, y: CGFloat(w.y) * T + 7)
+            n.zPosition = -900
+            world.addChild(n)
+            n.run(.repeatForever(.animate(with: [tex("bloom_bubbles_0"), tex("bloom_bubbles_1")], timePerFrame: 0.35)))
+            diveSpots.append((w, n, 0))
+        }
+    }
+
+    private func diveReady(within r: CGFloat) -> Bool {
+        diveSpots.contains { now >= $0.readyAt && hypot($0.node.position.x - heroPos.x, $0.node.position.y - heroPos.y) < r }
+    }
+
+    // ruins: spikes that rise in turn, and one hidden cache at a time
+    private func placeTraps() {
+        let cs = stableCells(BloomIsles.ruins)
+        let set = Set(cs)
+        var rows: [[Cell]] = []
+        // runs of three cells side by side make little corridors of spikes
+        for c in cs where rows.count < 3 {
+            let run = [c, Cell(x: c.x + 1, y: c.y), Cell(x: c.x + 2, y: c.y)]
+            guard run.allSatisfy({ set.contains($0) && freeCell($0) }),
+                  !rows.joined().contains(where: { abs($0.x - c.x) + abs($0.y - c.y) < 5 }) else { continue }
+            rows.append(run)
+        }
+        for (k, run) in rows.enumerated() {
+            for (j, c) in run.enumerated() {
+                clearCell(c)
+                let n = groundSprite("bloom_spikes_0", at: c, z: -980)
+                propCells.insert(c)
+                traps.append((c, n, Double(k) * 0.9 + Double(j) * 0.25, 0))
+            }
+        }
+    }
+
+    private func updateTraps() {
+        guard !traps.isEmpty, cellIsland[heroCell] == BloomIsles.ruins || traps.contains(where: { $0.state != 0 }) else { return }
+        let period = 2.8
+        for i in traps.indices {
+            let ph = (now + traps[i].phase).truncatingRemainder(dividingBy: period)
+            let st = ph > 2.0 ? 2 : (ph > 1.55 ? 1 : 0)
+            if st != traps[i].state {
+                traps[i].state = st
+                traps[i].node.texture = tex("bloom_spikes_\(st)")
+                if st == 2, hypot(basePoint(traps[i].cell).x - heroPos.x, basePoint(traps[i].cell).y - heroPos.y) < 60 {
+                    Sfx.playThrottled(.fence, gap: 0.3, volume: 0.35)
+                }
+            }
+            if st == 2, dashLeft <= 0, !fainted, now >= hurtUntil, flight == nil {
+                let p = basePoint(traps[i].cell)
+                if abs(p.x - heroPos.x) < 7, abs(p.y - heroPos.y) < 6 { hurtByTrap(at: p) }
+            }
+        }
+    }
+
+    private func hurtByTrap(at p: CGPoint) {
+        hurtUntil = now + 1.2
+        lastHurt = now
+        regenClock = 0
+        game.hp = max(0, game.hp - 1)
+        let dx = heroPos.x - p.x, dy = heroPos.y - p.y, d = max(0.1, hypot(dx, dy))
+        vel = CGVector(dx: dx / d * 110, dy: dy / d * 110 + 20)
+        heroSprite.run(.sequence([.colorize(with: UIColor(red: 1, green: 0.25, blue: 0.25, alpha: 1), colorBlendFactor: 0.8, duration: 0),
+                                  .colorize(withColorBlendFactor: 0, duration: 0.25)]), withKey: "hurt")
+        hero.run(.repeat(.sequence([.fadeAlpha(to: 0.35, duration: 0.09), .fadeAlpha(to: 1, duration: 0.09)]), count: 4), withKey: "blink")
+        floatText(tr("Ай!"), at: CGPoint(x: heroPos.x, y: heroPos.y + 22), color: UIColor(red: 1, green: 0.5, blue: 0.5, alpha: 1), size: 7)
+        shake(2.5)
+        buzz(heavy)
+        Sfx.play(.defeat, volume: 0.3)
+        game.bump("isle.trap")
+        if game.stat("traptip") == 0 {
+            game.bump("traptip")
+            game.showToast(BloomToast(title: tr("Ловушки руин"), subtitle: tr("Шипы встают по очереди. Проскочи рывком")))
+        }
+        if game.hp <= 0 { faint() }
+    }
+
+    private func updateCache(_ dt: TimeInterval) {
+        guard game.owned.contains(BloomIsles.ruins) else { return }
+        guard let c = cacheCell else {
+            cacheAt -= dt
+            if cacheAt <= 0 {
+                cacheAt = BloomIsles.cacheEvery
+                cacheCell = cells(of: BloomIsles.ruins).filter { freeCell($0) && hypot(basePoint($0).x - heroPos.x, basePoint($0).y - heroPos.y) > 50 }.randomElement()
+            }
+            return
+        }
+        guard cellIsland[heroCell] == BloomIsles.ruins, flight == nil else { return }
+        if game.stat("cachetip") == 0, game.toast == nil {
+            game.bump("cachetip")
+            game.showToast(BloomToast(title: tr("Древний тайник"), subtitle: tr("Он где-то здесь. Чем ближе, тем чаще кольца")))
+        }
+        let p = basePoint(c)
+        let d = hypot(p.x - heroPos.x, p.y - heroPos.y)
+        if d < 8 {
+            cacheCell = nil
+            puff(at: p, n: 10)
+            for _ in 0..<16 { spark(at: CGPoint(x: p.x, y: p.y + 4), spread: 20, gold: true) }
+            floatText(tr("Тайник!"), at: CGPoint(x: p.x, y: p.y + 20), color: UIColor(red: 1, green: 0.9, blue: 0.4, alpha: 1), size: 8)
+            for (it, n) in game.cacheLoot() { emit(it, n, from: CGPoint(x: p.x, y: p.y + 4), maxPieces: 4, spread: 18) }
+            shake(3)
+            buzz(heavy)
+            Sfx.play(.chest)
+            return
+        }
+        guard now >= pingAt else { return }
+        // warmer, colder: the rings come faster and turn gold as you close in
+        let k = min(1, max(0, (d - 8) / 140))
+        pingAt = now + 0.25 + Double(k) * 1.35
+        let ring = ringSprite(diameter: 10, color: UIColor(red: 1 - 0.55 * k, green: 0.85 - 0.1 * k, blue: 0.3 + 0.6 * k, alpha: 0.9))
+        ring.position = CGPoint(x: heroPos.x, y: heroPos.y + 1)
+        ring.yScale = 0.6
+        ring.zPosition = -700
+        world.addChild(ring)
+        ring.run(.sequence([.group([.scaleX(to: 4 - 2 * k, y: (4 - 2 * k) * 0.6, duration: 0.6), .fadeOut(withDuration: 0.6)]), .removeFromParent()]))
+        if k < 0.35 { Sfx.playThrottled(.tick, gap: 0.2, volume: 0.25) }
+    }
+
+    // cloud garden: an updraft pad throws you to a floating cloud and back
+    private func placeUpdraft() {
+        let cs = stableCells(BloomIsles.clouds)
+        let set = Set(cs)
+        var all = Set<Cell>()
+        for isl in game.world.islands { for c in isl.cells { all.insert(Cell(x: c[0], y: c[1])) } }
+        let dirs = [Cell(x: 1, y: 0), Cell(x: -1, y: 0), Cell(x: 0, y: 1), Cell(x: 0, y: -1), Cell(x: 1, y: 1), Cell(x: -1, y: 1), Cell(x: 1, y: -1), Cell(x: -1, y: -1)]
+        for c in cs.reversed() where !nearBridge.contains(c) && !bridgeCells.contains(c) && freeCell(c) {
+            for d in dirs where !set.contains(Cell(x: c.x + d.x, y: c.y + d.y)) {
+                for k in 6...9 {
+                    let mid = Cell(x: c.x + d.x * k, y: c.y + d.y * k)
+                    // a 3x3 cloud with a ring of open sky around it
+                    let free = (-3...3).allSatisfy { dx in (-3...3).allSatisfy { dy in
+                        let q = Cell(x: mid.x + dx, y: mid.y + dy)
+                        return !all.contains(q) && !bridgeCells.contains(q) && !land.contains(q)
+                    } }
+                    guard free else { continue }
+                    buildCloud(pad: c, mid: mid, dir: d)
+                    return
+                }
+            }
+        }
+        if logFPS { print("[isle] no room for a cloud next to island 15") }
+    }
+
+    private func buildCloud(pad: Cell, mid: Cell, dir: Cell) {
+        clearCell(pad)
+        propCells.insert(pad)
+        let from = groundSprite("bloom_updraft_0", at: pad, z: -980)
+        from.run(.repeatForever(.animate(with: [tex("bloom_updraft_0"), tex("bloom_updraft_1")], timePerFrame: 0.25)))
+        for dx in -1...1 {
+            for dy in -1...1 {
+                let c = Cell(x: mid.x + dx, y: mid.y + dy)
+                let n = groundSprite("bloom_cloudfloor", at: c, z: -1000)
+                n.run(.repeatForever(.sequence([.moveBy(x: 0, y: 1, duration: 1.6), .moveBy(x: 0, y: -1, duration: 1.6)])))
+                land.insert(c)
+                cellIsland[c] = BloomIsles.clouds
+                skyCells.append(c)
+            }
+        }
+        // the way back sits on the cloud's edge nearest the island
+        let backCell = Cell(x: mid.x - dir.x, y: mid.y - dir.y)
+        let back = groundSprite("bloom_updraft_0", at: backCell, z: -979)
+        back.run(.repeatForever(.animate(with: [tex("bloom_updraft_0"), tex("bloom_updraft_1")], timePerFrame: 0.25)))
+        let chestCell = Cell(x: mid.x + dir.x, y: mid.y + dir.y)
+        let chest = SKSpriteNode(texture: tex("bloom_chest_closed"))
+        chest.anchorPoint = CGPoint(x: 0.5, y: 0.15)
+        chest.position = basePoint(chestCell)
+        chest.zPosition = 500 - chest.position.y
+        world.addChild(chest)
+        let g = SKSpriteNode(texture: glowTexture)
+        g.blendMode = .add
+        g.color = UIColor(red: 0.7, green: 0.85, blue: 1, alpha: 1)
+        g.colorBlendFactor = 1
+        g.alpha = 0.5
+        g.setScale(0.6)
+        g.position = CGPoint(x: chest.position.x, y: chest.position.y + 6)
+        g.zPosition = 3950
+        g.name = "skyglow"
+        world.addChild(g)
+        updraft = (from, back, chest)
+    }
+
+    private func updateUpdraft() {
+        guard let u = updraft, flight == nil, !fainted, now >= flightReady else { return }
+        let fromP = CGPoint(x: u.from.position.x + 8, y: u.from.position.y + 6)
+        let backP = CGPoint(x: u.back.position.x + 8, y: u.back.position.y + 6)
+        if hypot(fromP.x - heroPos.x, fromP.y - heroPos.y) < 6 {
+            launch(from: fromP, to: backP)
+        } else if hypot(backP.x - heroPos.x, backP.y - heroPos.y) < 6 {
+            launch(from: backP, to: fromP)
+        }
+        // the sky chest: walk up to it
+        let cp = u.chest.position
+        if now >= skyChestAt, hypot(cp.x - heroPos.x, cp.y - heroPos.y) < 11 {
+            skyChestAt = now + BloomIsles.skyChestEvery
+            u.chest.texture = tex("bloom_chest_open")
+            world.childNode(withName: "skyglow")?.isHidden = true
+            for _ in 0..<14 { spark(at: CGPoint(x: cp.x, y: cp.y + 8), spread: 18, gold: true) }
+            for (it, n) in game.skyChestLoot() { emit(it, n, from: CGPoint(x: cp.x, y: cp.y + 6), maxPieces: 4, spread: 16) }
+            Sfx.play(.chest)
+            buzz(medium)
+            run(.sequence([.wait(forDuration: BloomIsles.skyChestEvery), .run { [weak self] in
+                self?.updraft?.chest.texture = self?.tex("bloom_chest_closed")
+                self?.world.childNode(withName: "skyglow")?.isHidden = false
+            }]))
+        }
+    }
+
+    /// The updraft: a high arc over the water, the shadow stays on the ground line below.
+    private func launch(from a: CGPoint, to b: CGPoint) {
+        // land a step past the pad, so you do not bounce straight back
+        let d = CGVector(dx: b.x - a.x, dy: b.y - a.y), l = max(1, hypot(d.dx, d.dy))
+        let target = CGPoint(x: b.x + d.dx / l * 10, y: b.y + d.dy / l * 10)
+        flight = (a, target, 0, 0.95)
+        if riding { mount(false) }
+        vel = .zero
+        puff(at: a, n: 8)
+        Sfx.play(.speedup, volume: 0.6)
+        buzz(medium)
+        game.bump("isle.fly")
+        if game.stat("isle.fly") == 1 { game.showToast(BloomToast(title: tr("Восходящий ветер"), subtitle: tr("На облаке ждёт небесный сундук"))) }
+    }
+
+    private func updateFlight(_ dt: TimeInterval) {
+        guard var f = flight else { return }
+        f.t += dt
+        let k = min(1, f.t / f.dur)
+        let e = CGFloat(k)
+        heroPos = CGPoint(x: f.from.x + (f.to.x - f.from.x) * e, y: f.from.y + (f.to.y - f.from.y) * e)
+        heroSprite.position.y = sin(e * .pi) * 34
+        heroSprite.zRotation = sin(e * .pi * 2) * 0.25
+        if abs(f.to.x - f.from.x) > 2 { facing = f.to.x > f.from.x ? 1 : -1; heroSprite.xScale = facing }
+        heroSprite.texture = tex(game.heroPrefix + "run_1")
+        hero.position = heroPos
+        hero.zPosition = 500 - heroPos.y + 40
+        if Int(f.t * 30) % 2 == 0 { particle("bloom_fx_puff", at: CGPoint(x: heroPos.x, y: heroPos.y + heroSprite.position.y), v: CGVector(dx: 0, dy: -6), life: 0.3, gravity: false) }
+        if k >= 1 {
+            flight = nil
+            flightReady = now + 0.8
+            heroSprite.position.y = 0
+            heroSprite.zRotation = 0
+            puff(at: heroPos, n: 6)
+            Sfx.play(.plop, volume: 0.6)
+            buzz(light)
+        } else {
+            flight = f
+        }
+    }
+
+    private func updateIsles(_ dt: TimeInterval) {
+        guard !away else { return }
+        if !iceBlocks.isEmpty || game.owned.contains(BloomIsles.tundra) {
+            iceBlockAt -= dt
+            if iceBlockAt <= 0 { iceBlockAt = BloomIsles.blockEvery; spawnIceBlock() }
+            if game.stat("icetip") == 0, game.toast == nil,
+               iceBlocks.contains(where: { hypot($0.node.position.x - heroPos.x, $0.node.position.y - heroPos.y) < 30 }) {
+                game.bump("icetip")
+                game.showToast(BloomToast(title: tr("Ледяная глыба"), subtitle: tr("Кирка её не берёт. Разбей рывком")))
+            }
+        }
+        for i in diveSpots.indices {
+            let hidden = now < diveSpots[i].readyAt
+            if diveSpots[i].node.isHidden != hidden { diveSpots[i].node.isHidden = hidden }
+        }
+        updateTraps()
+        updateCache(dt)
+        updateUpdraft()
+        if homeBalloon == nil, game.carnivalUnlocked, Int(now * 2) != Int((now - dt) * 2) { placeBalloon() }
+    }
+
+    private func debugIsle(_ what: String) {
+        var p: CGPoint?
+        switch what {
+        case "ice": p = iceCells.first.map { basePoint($0) }
+        case "dive": p = diveSpots.first.map { CGPoint(x: $0.node.position.x, y: $0.node.position.y - 14) }
+        case "cache": cacheAt = 0; p = traps.first.map { basePoint($0.cell) }
+        case "cloud": p = updraft.map { CGPoint(x: $0.from.position.x + 8, y: $0.from.position.y - 10) }
+        default: break
+        }
+        guard let to = p else { return }
+        heroPos = to
+        hero.position = to
+        cam.position = to
+    }
+
+    // MARK: - the carnival isle (BloomCarnival.swift)
+
+    private func placeBalloon() {
+        guard homeBalloon == nil, game.carnivalUnlocked else { return }
+        let cs = stableCells(0)
+        let set = Set(cs)
+        guard let c = cs.filter({ c in
+            freeCell(c) && set.contains(Cell(x: c.x - 1, y: c.y)) && set.contains(Cell(x: c.x + 1, y: c.y)) && set.contains(Cell(x: c.x, y: c.y + 1))
+        }).max(by: { ($0.x, -$0.y) < ($1.x, -$1.y) }) else { return }
+        clearCell(c)
+        propCells.insert(c)
+        let n = SKSpriteNode(texture: tex("bloom_balloon"))
+        n.anchorPoint = CGPoint(x: 0.5, y: 2 / n.size.height)
+        n.position = basePoint(c)
+        n.zPosition = 500 - n.position.y
+        world.addChild(n)
+        n.run(.repeatForever(.sequence([.moveBy(x: 0, y: 1.5, duration: 1.2), .moveBy(x: 0, y: -1.5, duration: 1.2)])))
+        homeBalloon = n
+        if game.stat("carnballoon") == 0 {
+            game.bump("carnballoon")
+            game.showToast(BloomToast(title: tr("Прилетел карнавал!"), subtitle: tr("Шар у дома отвезёт тебя на остров игр")))
+        }
+    }
+
+    private var carnNode: SKNode?
+    private var carnCells: [Cell] = []
+    private var booths: [String: SKSpriteNode] = [:]
+    private var carnBalloon: SKSpriteNode?
+    private var carnReturn = CGPoint.zero
+    private let carnOrigin = Cell(x: 340, y: -60)
+    private let carnW = 15, carnH = 11
+
+    private func carnPoint(_ x: Int, _ y: Int) -> CGPoint { basePoint(Cell(x: carnOrigin.x + x, y: carnOrigin.y + y)) }
+
+    private func enterCarnival() {
+        guard !away, !chActive, fishing == nil, !fainted, flight == nil, game.carnivalUnlocked else { Sfx.play(.error); return }
+        carnival = true
+        game.inCarnival = true
+        game.inDungeon = true
+        game.refreshCarnival()
+        carnReturn = heroPos
+        if riding { mount(false) }
+        SKTexture.preload(["bloom_cfloor_0", "bloom_cfloor_1", "bloom_cfence", "bloom_booth_tir", "bloom_booth_candy", "bloom_booth_race",
+                           "bloom_balloon", "bloom_bunting"].map { tex($0) }) {}
+        Sfx.play(.speedup, volume: 0.6)
+        veil {
+            self.buildCarnival()
+            self.game.showToast(BloomToast(title: tr("Карнавальный остров"), subtitle: tr("Подходи к палаткам и играй")))
+        }
+        game.bump("carnival.visit")
+        Analytics.shared.track("bloom_carnival_enter", ["level": game.level, "lamps": game.s.carn.lamps, "tickets": game.s.carn.tickets])
+    }
+
+    private func leaveCarnival() {
+        guard carnival, miniId == nil else { return }
+        Sfx.play(.speedup, volume: 0.5)
+        veil {
+            for c in self.carnCells { self.land.remove(c) }
+            self.carnCells = []
+            self.carnNode?.removeFromParent()
+            self.carnNode = nil
+            self.booths = [:]
+            self.carnBalloon = nil
+            self.carnival = false
+            self.game.inCarnival = false
+            self.game.inDungeon = false
+            self.game.nearby = nil
+            self.heroPos = self.carnReturn
+            self.hero.position = self.heroPos
+            self.cam.position = self.heroPos
+            self.vel = .zero
+            self.applyDayLight()
+        }
+    }
+
+    private func buildCarnival() {
+        let a = SKNode()
+        world.addChild(a)
+        carnNode = a
+        let ox = CGFloat(carnOrigin.x) * T, oy = CGFloat(carnOrigin.y) * T
+        // evening sky with a few stars
+        let bg = SKSpriteNode(color: UIColor(red: 0.16, green: 0.1, blue: 0.3, alpha: 1), size: CGSize(width: 1600, height: 1400))
+        bg.position = CGPoint(x: ox + CGFloat(carnW) * T / 2, y: oy + CGFloat(carnH) * T / 2)
+        bg.zPosition = -1095
+        a.addChild(bg)
+        for _ in 0..<40 {
+            let st = SKSpriteNode(texture: tex("bloom_fx_spark"))
+            st.position = CGPoint(x: ox + CGFloat.random(in: -140...(CGFloat(carnW) * T + 140)), y: oy + CGFloat.random(in: -120...(CGFloat(carnH) * T + 160)))
+            st.zPosition = -1090
+            st.alpha = CGFloat.random(in: 0.3...0.8)
+            st.setScale(CGFloat.random(in: 0.4...0.8))
+            a.addChild(st)
+        }
+        for x in 0..<carnW {
+            for y in 0..<carnH {
+                let c = Cell(x: carnOrigin.x + x, y: carnOrigin.y + y)
+                let f = SKSpriteNode(texture: tex((x + y) % 2 == 0 ? "bloom_cfloor_0" : "bloom_cfloor_1"))
+                f.anchorPoint = .zero
+                f.position = CGPoint(x: CGFloat(c.x) * T, y: CGFloat(c.y) * T)
+                f.zPosition = -1000
+                a.addChild(f)
+                land.insert(c)
+                carnCells.append(c)
+            }
+        }
+        // a low fence all round; the far side carries strings of flags
+        for x in -1...carnW {
+            for y in [-1, carnH] {
+                let w = SKSpriteNode(texture: tex("bloom_cfence"))
+                w.anchorPoint = .zero
+                w.position = CGPoint(x: ox + CGFloat(x) * T, y: oy + CGFloat(y) * T)
+                w.zPosition = y < 0 ? 900 : -990
+                a.addChild(w)
+                if y == carnH, x >= 0, x < carnW {
+                    let b = SKSpriteNode(texture: tex("bloom_bunting"))
+                    b.anchorPoint = .zero
+                    b.position = CGPoint(x: ox + CGFloat(x) * T, y: oy + CGFloat(y) * T + 18)
+                    b.zPosition = -985
+                    b.run(.repeatForever(.sequence([.moveBy(x: 0, y: 0.8, duration: 0.7 + Double(x % 3) * 0.1), .moveBy(x: 0, y: -0.8, duration: 0.7)])))
+                    a.addChild(b)
+                }
+            }
+        }
+        for y in 0..<carnH {
+            for x in [-1, carnW] {
+                let w = SKSpriteNode(texture: tex("bloom_cfence"))
+                w.anchorPoint = .zero
+                w.position = CGPoint(x: ox + CGFloat(x) * T, y: oy + CGFloat(y) * T)
+                w.zPosition = -990
+                a.addChild(w)
+            }
+        }
+        // three booths along the back, evenly spaced
+        let colors = [UIColor(red: 1, green: 0.45, blue: 0.5, alpha: 1), UIColor(red: 1, green: 0.8, blue: 0.4, alpha: 1), UIColor(red: 0.5, green: 0.8, blue: 1, alpha: 1)]
+        for (i, g) in BloomCarnival.games.enumerated() {
+            let p = carnPoint(2 + i * 5, carnH - 3)
+            let n = SKSpriteNode(texture: tex(g.icon))
+            n.anchorPoint = CGPoint(x: 0.5, y: 2 / n.size.height)
+            n.position = p
+            n.zPosition = 500 - p.y
+            a.addChild(n)
+            booths[g.id] = n
+            let glow = SKSpriteNode(texture: glowTexture)
+            glow.blendMode = .add
+            glow.color = colors[i]
+            glow.colorBlendFactor = 1
+            glow.alpha = 0.55
+            glow.setScale(1.3)
+            glow.position = CGPoint(x: p.x, y: p.y + 14)
+            glow.zPosition = 3950
+            glow.run(.repeatForever(.sequence([.fadeAlpha(to: 0.4, duration: 0.6 + Double(i) * 0.1), .fadeAlpha(to: 0.6, duration: 0.6)])))
+            a.addChild(glow)
+        }
+        // the balloon home, front and centre, and a carousel of the week's prize in the middle
+        let bp = carnPoint(carnW / 2, 1)
+        let bal = SKSpriteNode(texture: tex("bloom_balloon"))
+        bal.anchorPoint = CGPoint(x: 0.5, y: 2 / bal.size.height)
+        bal.position = bp
+        bal.zPosition = 500 - bp.y
+        bal.run(.repeatForever(.sequence([.moveBy(x: 0, y: 1.5, duration: 1.2), .moveBy(x: 0, y: -1.5, duration: 1.2)])))
+        a.addChild(bal)
+        carnBalloon = bal
+        let mid = carnPoint(carnW / 2, carnH / 2 + 1)
+        let car = SKSpriteNode(texture: tex("bloom_decor_carousel"))
+        car.anchorPoint = CGPoint(x: 0.5, y: 2 / car.size.height)
+        car.position = mid
+        car.zPosition = 500 - mid.y
+        a.addChild(car)
+        for (dx, col) in [(-4, colors[0]), (4, colors[2])] {
+            let l = SKSpriteNode(texture: tex("bloom_decor_lamp"))
+            l.anchorPoint = CGPoint(x: 0.5, y: 2 / l.size.height)
+            l.position = carnPoint(carnW / 2 + dx, 2)
+            l.zPosition = 500 - l.position.y
+            a.addChild(l)
+            let g = SKSpriteNode(texture: glowTexture)
+            g.blendMode = .add
+            g.color = col
+            g.colorBlendFactor = 1
+            g.alpha = 0.6
+            g.setScale(0.8)
+            g.position = CGPoint(x: l.position.x, y: l.position.y + 18)
+            g.zPosition = 3950
+            a.addChild(g)
+        }
+        heroPos = CGPoint(x: bp.x, y: bp.y + 16)
+        hero.position = heroPos
+        cam.position = heroPos
+        vel = .zero
+        applyDayLight()
+    }
+
+    private func carnivalNearby() -> BloomGame.Nearby? {
+        var best: CGFloat = 26, n: BloomGame.Nearby?
+        for (id, b) in booths {
+            let d = hypot(b.position.x - heroPos.x, b.position.y - heroPos.y)
+            if d < best { best = d; n = .booth(id) }
+        }
+        if let b = carnBalloon, hypot(b.position.x - heroPos.x, b.position.y - heroPos.y) < min(best, 24) { n = .balloon }
+        return n
+    }
+
+    // MARK: booth games and the reef dive
+
+    private var miniId: String?
+    private var miniEnd: TimeInterval = 0
+    private var miniScore = 0
+    private var miniSpawn: TimeInterval = 0
+    private var miniLayer: SKNode?
+    private var miniNodes: [SKNode] = []
+    /// Tap games: what floats on the overlay, its points, and how it moves.
+    private final class Target {
+        let node: SKSpriteNode
+        let kind: Int          // 0 plain, 1 gold, 2 bad
+        var v: CGVector
+        var phase: CGFloat
+        var hit = false
+        init(node: SKSpriteNode, kind: Int, v: CGVector) { self.node = node; self.kind = kind; self.v = v; phase = CGFloat.random(in: 0...6) }
+    }
+    private var targets: [Target] = []
+    private var candies: [(node: SKSpriteNode, shadow: SKSpriteNode, at: CGPoint, landAt: TimeInterval, bad: Bool)] = []
+    private var sparkTarget: SKSpriteNode?
+    private var slowUntil: TimeInterval = 0
+    private var divePearls = 0
+    private var diveCorals = 0
+
+    private func startMini(_ id: String) {
+        guard miniId == nil, let g = BloomCarnival.game(id), carnival else { return }
+        beginMini(id, title: g.title, icon: id == "tir" ? "bloom_target_0" : (id == "candy" ? "bloom_candy_0" : "bloom_spark_0"), seconds: g.seconds)
+        if id == "tir" { buildTapLayer(dive: false) }
+        if id == "race" { spawnSpark() }
+        if id == "candy" || id == "race" {
+            // start from the middle of the square
+            heroPos = carnPoint(carnW / 2, carnH / 2 - 1)
+            hero.position = heroPos
+        }
+    }
+
+    private func startDive() {
+        guard miniId == nil, !away, fishing == nil, !fainted, flight == nil,
+              let i = diveSpots.firstIndex(where: { now >= $0.readyAt && hypot($0.node.position.x - heroPos.x, $0.node.position.y - heroPos.y) < 26 }) else { return }
+        diveSpots[i].readyAt = now + BloomIsles.diveCooldown
+        if riding { mount(false) }
+        divePearls = 0
+        diveCorals = 0
+        beginMini("dive", title: "Ныряние", icon: "bloom_icon_pearl", seconds: BloomIsles.diveSeconds)
+        puff(at: diveSpots[i].node.position, n: 8)
+        Sfx.play(.splash)
+        buildTapLayer(dive: true)
+        if game.stat("isle.dive") == 0 { game.showToast(BloomToast(title: tr("Ныряние"), subtitle: tr("Жми на жемчуг и кораллы, медуз не трогай"))) }
+    }
+
+    private func beginMini(_ id: String, title: String, icon: String, seconds: Double) {
+        miniId = id
+        miniEnd = now + seconds
+        miniScore = 0
+        miniSpawn = 0.4
+        slowUntil = 0
+        game.nearby = nil
+        game.mini = MiniLive(game: id, title: tr(title), icon: icon, score: 0, endsAt: Date().addingTimeInterval(seconds))
+        Sfx.play(.start)
+        buzz(medium)
+    }
+
+    private func addScore(_ n: Int) {
+        miniScore = max(0, miniScore + n)
+        game.mini?.score = miniScore
+    }
+
+    /// The overlay the tap games are played on: a shooting gallery or the sea under the reef.
+    private func buildTapLayer(dive: Bool) {
+        let l = SKNode()
+        l.zPosition = 4600
+        cam.addChild(l)
+        miniLayer = l
+        let w = size.width, h = size.height
+        let bg = SKSpriteNode(color: dive ? UIColor(red: 0.1, green: 0.38, blue: 0.6, alpha: 0.96) : UIColor(red: 0.35, green: 0.14, blue: 0.2, alpha: 0.96), size: CGSize(width: w + 40, height: h + 40))
+        l.addChild(bg)
+        if dive {
+            let top = SKSpriteNode(color: UIColor(red: 0.3, green: 0.65, blue: 0.85, alpha: 0.6), size: CGSize(width: w + 40, height: h * 0.35))
+            top.position = CGPoint(x: 0, y: h * 0.35)
+            l.addChild(top)
+            for _ in 0..<14 {
+                let b = SKSpriteNode(texture: tex("bloom_bubbles_0"))
+                b.setScale(zoom * 0.7)
+                b.alpha = 0.5
+                b.position = CGPoint(x: CGFloat.random(in: -w / 2...w / 2), y: CGFloat.random(in: -h / 2...h / 2))
+                b.run(.repeatForever(.sequence([.moveBy(x: 0, y: h, duration: Double.random(in: 5...9)), .moveBy(x: 0, y: -h, duration: 0)])))
+                l.addChild(b)
+            }
+            let sand = SKSpriteNode(color: UIColor(red: 0.9, green: 0.78, blue: 0.5, alpha: 1), size: CGSize(width: w + 40, height: 70))
+            sand.position = CGPoint(x: 0, y: -h / 2 + 15)
+            l.addChild(sand)
+        } else {
+            // three shelves with a striped awning on top
+            for k in 0..<3 {
+                let shelf = SKSpriteNode(color: UIColor(red: 0.62, green: 0.38, blue: 0.22, alpha: 1), size: CGSize(width: w + 40, height: 12))
+                shelf.position = CGPoint(x: 0, y: tirRowY(k) - 30)
+                l.addChild(shelf)
+            }
+            let stripes = Int(w / 40) + 2
+            for k in 0..<stripes {
+                let s = SKSpriteNode(color: k % 2 == 0 ? UIColor(red: 0.94, green: 0.36, blue: 0.36, alpha: 1) : UIColor(red: 1, green: 0.96, blue: 0.88, alpha: 1), size: CGSize(width: 40, height: 60))
+                s.position = CGPoint(x: -w / 2 + CGFloat(k) * 40 + 20, y: h / 2 - 30)
+                l.addChild(s)
+            }
+        }
+        l.alpha = 0
+        l.run(.fadeIn(withDuration: 0.2))
+    }
+
+    private func tirRowY(_ k: Int) -> CGFloat { [size.height * 0.2, 0, -size.height * 0.2][k] }
+
+    private func spawnTarget(dive: Bool) {
+        guard let l = miniLayer else { return }
+        let w = size.width, h = size.height
+        let r = Double.random(in: 0..<1)
+        let kind = r < (dive ? 0.18 : 0.14) ? 1 : (r < (dive ? 0.36 : 0.3) ? 2 : 0)
+        let name: String
+        if dive { name = kind == 1 ? "bloom_icon_pearl" : (kind == 2 ? "bloom_jelly_0" : (Bool.random() ? "bloom_icon_coral" : "bloom_shell")) }
+        else { name = kind == 1 ? "bloom_target_gold" : (kind == 2 ? "bloom_bomb" : "bloom_target_0") }
+        let n = SKSpriteNode(texture: tex(name))
+        n.setScale(zoom * (dive && kind == 1 ? 1.2 : 1.1))
+        let t: Target
+        if dive {
+            // things drift up from the sand, swaying
+            n.position = CGPoint(x: CGFloat.random(in: -w / 2 + 40...w / 2 - 40), y: -h / 2 + 40)
+            t = Target(node: n, kind: kind, v: CGVector(dx: 0, dy: CGFloat.random(in: 120...190) * (kind == 1 ? 1.25 : 1)))
+            if kind == 2 { n.run(.repeatForever(.animate(with: [tex("bloom_jelly_0"), tex("bloom_jelly_1")], timePerFrame: 0.3))) }
+        } else {
+            let row = Int.random(in: 0..<3)
+            let dir: CGFloat = row == 1 ? -1 : 1
+            n.position = CGPoint(x: -dir * (w / 2 + 30), y: tirRowY(row))
+            if dir < 0 { n.xScale = -n.xScale }
+            let speed = CGFloat.random(in: 110...170) + CGFloat(miniScore) * 3
+            t = Target(node: n, kind: kind, v: CGVector(dx: dir * speed * (kind == 1 ? 1.35 : 1), dy: 0))
+        }
+        l.addChild(n)
+        targets.append(t)
+    }
+
+    private func tapMini(_ p: CGPoint) {
+        guard let l = miniLayer, miniId != nil else { return }
+        let dive = miniId == "dive"
+        guard let t = targets.filter({ !$0.hit && hypot($0.node.position.x - p.x, $0.node.position.y - p.y) < 40 })
+            .min(by: { hypot($0.node.position.x - p.x, $0.node.position.y - p.y) < hypot($1.node.position.x - p.x, $1.node.position.y - p.y) }) else {
+            Sfx.playThrottled(.tap, gap: 0.08, volume: 0.3)
+            return
+        }
+        t.hit = true
+        let pts = t.kind == 1 ? 3 : (t.kind == 2 ? -2 : 1)
+        addScore(pts)
+        if dive {
+            if t.kind == 1 { divePearls += 1 } else if t.kind == 0 { diveCorals += 1 }
+        }
+        let label = SKLabelNode(fontNamed: "Rubik-Bold")
+        label.text = pts > 0 ? "+\(pts)" : "\(pts)"
+        label.fontSize = 26
+        label.fontColor = pts > 0 ? (t.kind == 1 ? UIColor(red: 1, green: 0.88, blue: 0.3, alpha: 1) : .white) : UIColor(red: 1, green: 0.4, blue: 0.4, alpha: 1)
+        label.position = CGPoint(x: t.node.position.x, y: t.node.position.y + 30)
+        l.addChild(label)
+        label.run(.sequence([.group([.moveBy(x: 0, y: 30, duration: 0.5), .fadeOut(withDuration: 0.5)]), .removeFromParent()]))
+        if t.kind == 2 {
+            let flash = SKSpriteNode(color: UIColor(red: 1, green: 0.2, blue: 0.2, alpha: 0.35), size: CGSize(width: size.width + 40, height: size.height + 40))
+            l.addChild(flash)
+            flash.run(.sequence([.fadeOut(withDuration: 0.3), .removeFromParent()]))
+            buzz(heavy)
+            Sfx.play(.poof, volume: 0.6)
+            t.node.run(.sequence([.group([.scale(to: zoom * 1.8, duration: 0.12), .fadeOut(withDuration: 0.12)]), .removeFromParent()]))
+        } else {
+            buzz(light, t.kind == 1 ? 1 : 0.6)
+            Sfx.play(t.kind == 1 ? .sparkle : (dive ? .plop : .hit), volume: 0.6)
+            if dive {
+                t.node.run(.sequence([.group([.move(to: CGPoint(x: 0, y: size.height / 2 - 70), duration: 0.3), .scale(to: zoom * 0.5, duration: 0.3)]), .removeFromParent()]))
+            } else {
+                // the duck flips back on its shelf
+                t.node.run(.sequence([.scaleY(to: 0.1, duration: 0.1), .group([.moveBy(x: 0, y: -18, duration: 0.15), .fadeOut(withDuration: 0.15)]), .removeFromParent()]))
+            }
+        }
+    }
+
+    private func updateTapTargets(_ dt: TimeInterval) {
+        let dive = miniId == "dive"
+        miniSpawn -= dt
+        if miniSpawn <= 0 {
+            miniSpawn = dive ? Double.random(in: 0.35...0.6) : Double.random(in: 0.4...0.65)
+            spawnTarget(dive: dive)
+        }
+        let w = size.width, h = size.height
+        targets.removeAll { t in
+            if t.hit { return true }
+            t.phase += CGFloat(dt) * 3
+            t.node.position.x += t.v.dx * CGFloat(dt) + (dive ? cos(t.phase) * 30 * CGFloat(dt) : 0)
+            t.node.position.y += t.v.dy * CGFloat(dt) + (dive ? 0 : sin(t.phase * 2) * 6 * CGFloat(dt))
+            let gone = abs(t.node.position.x) > w / 2 + 40 || t.node.position.y > h / 2 + 30
+            if gone { t.node.removeFromParent() }
+            return gone
+        }
+    }
+
+    // candy rain: shadows grow where a sweet will land; stand there to catch it
+    private func updateCandy(_ dt: TimeInterval) {
+        guard let a = carnNode else { return }
+        miniSpawn -= dt
+        if miniSpawn <= 0 {
+            let left = max(0, miniEnd - now)
+            miniSpawn = 0.28 + 0.32 * left / 25
+            let bad = Double.random(in: 0..<1) < 0.2
+            // mostly near the hero, so there is always something worth running for
+            let x = Int.random(in: 0..<carnW), y = Int.random(in: 0..<(carnH - 4))
+            var at = carnPoint(x, y)
+            if Double.random(in: 0..<1) < 0.55 {
+                at = CGPoint(x: min(max(heroPos.x + CGFloat.random(in: -50...50), carnPoint(0, 0).x), carnPoint(carnW - 1, 0).x),
+                             y: min(max(heroPos.y + CGFloat.random(in: -36...36), carnPoint(0, 0).y), carnPoint(0, carnH - 5).y))
+            }
+            let sh = SKSpriteNode(texture: tex("bloom_shadow"))
+            sh.position = at
+            sh.zPosition = -800
+            sh.setScale(0.2)
+            sh.alpha = 0.7
+            a.addChild(sh)
+            let fall = 1.0
+            sh.run(.scale(to: 1, duration: fall))
+            let n = SKSpriteNode(texture: tex(bad ? "bloom_candy_bad" : "bloom_candy_\(Int.random(in: 0...2))"))
+            n.position = CGPoint(x: at.x, y: at.y + 110)
+            n.zPosition = 3000
+            n.run(.repeatForever(.rotate(byAngle: 3, duration: 0.6)))
+            n.run(.move(to: CGPoint(x: at.x, y: at.y + 4), duration: fall))
+            a.addChild(n)
+            candies.append((n, sh, at, now + fall, bad))
+        }
+        candies.removeAll { c in
+            guard now >= c.landAt else { return false }
+            c.shadow.removeFromParent()
+            if hypot(c.at.x - heroPos.x, c.at.y - heroPos.y) < 11 {
+                if c.bad {
+                    slowUntil = now + 1.5
+                    floatText(tr("Горько!"), at: CGPoint(x: heroPos.x, y: heroPos.y + 22), color: UIColor(red: 0.7, green: 0.5, blue: 0.9, alpha: 1), size: 7)
+                    Sfx.play(.poof, volume: 0.5)
+                    buzz(medium)
+                } else {
+                    addScore(1)
+                    for _ in 0..<5 { spark(at: CGPoint(x: c.at.x, y: c.at.y + 8), spread: 10, gold: true) }
+                    Sfx.playThrottled(.pickup2, gap: 0.05, volume: 0.6)
+                    buzz(light, 0.5)
+                }
+                c.node.removeFromParent()
+            } else {
+                c.node.removeAllActions()
+                c.node.run(.sequence([.group([.scaleY(to: 0.4, duration: 0.1), .fadeOut(withDuration: 0.35)]), .removeFromParent()]))
+            }
+            return true
+        }
+    }
+
+    // spark race: one spark at a time, always a run away
+    private func spawnSpark() {
+        guard let a = carnNode else { return }
+        var p = carnPoint(Int.random(in: 0..<carnW), Int.random(in: 0..<(carnH - 4)))
+        for _ in 0..<10 where hypot(p.x - heroPos.x, p.y - heroPos.y) < 50 {
+            p = carnPoint(Int.random(in: 0..<carnW), Int.random(in: 0..<(carnH - 4)))
+        }
+        let n = SKSpriteNode(texture: tex("bloom_spark_0"))
+        n.position = CGPoint(x: p.x, y: p.y + 6)
+        n.zPosition = 3000
+        n.setScale(0.1)
+        n.run(.scale(to: 1, duration: 0.15))
+        n.run(.repeatForever(.animate(with: [tex("bloom_spark_0"), tex("bloom_spark_1")], timePerFrame: 0.15)))
+        a.addChild(n)
+        sparkTarget = n
+    }
+
+    private func updateRace() {
+        guard let s = sparkTarget else { return }
+        if hypot(s.position.x - heroPos.x, s.position.y - 6 - heroPos.y) < 10 {
+            addScore(1)
+            for _ in 0..<8 { spark(at: s.position, spread: 14, gold: true) }
+            Sfx.playThrottled(.pickup3, gap: 0.05, volume: 0.7)
+            buzz(light, 0.6)
+            s.removeFromParent()
+            sparkTarget = nil
+            spawnSpark()
+        }
+    }
+
+    private func updateMini(_ dt: TimeInterval) {
+        guard let id = miniId else { return }
+        if now >= miniEnd { endMini(); return }
+        switch id {
+        case "tir", "dive": updateTapTargets(dt)
+        case "candy": updateCandy(dt)
+        case "race": updateRace()
+        default: break
+        }
+        // bitter candy slows the hero for a moment
+        if now < slowUntil { vel = CGVector(dx: vel.dx * 0.9, dy: vel.dy * 0.9) }
+    }
+
+    private func endMini() {
+        guard let id = miniId else { return }
+        miniId = nil
+        for t in targets { t.node.removeFromParent() }
+        targets = []
+        for c in candies { c.node.removeFromParent(); c.shadow.removeFromParent() }
+        candies = []
+        sparkTarget?.removeFromParent()
+        sparkTarget = nil
+        if let l = miniLayer {
+            miniLayer = nil
+            l.run(.sequence([.fadeOut(withDuration: 0.2), .removeFromParent()]))
+        }
+        game.mini = nil
+        Sfx.play(.end)
+        buzz(medium)
+        let r: MiniResult? = id == "dive" ? Optional(game.finishDive(score: miniScore, pearls: divePearls, corals: diveCorals)) : game.finishMini(id, score: miniScore)
+        if let r { run(.sequence([.wait(forDuration: 0.35), .run { [weak self] in self?.game.miniResult = r }])) }
+        if miniScore > 0 { celebrate(big: false) }
+    }
+
+    /// Demo autopilot on the carnival isle: chase the spark or the nearest good candy, else stand.
+    private func carnivalPilot() {
+        var goal: CGPoint?
+        if let s = sparkTarget { goal = CGPoint(x: s.position.x, y: s.position.y - 6) }
+        if miniId == "candy" { goal = candies.filter { !$0.bad }.min { $0.landAt < $1.landAt }?.at }
+        guard let g = goal else { stickVec = .zero; return }
+        let d = CGVector(dx: g.x - heroPos.x, dy: g.y - heroPos.y), l = hypot(d.dx, d.dy)
+        stickVec = l < 3 ? .zero : CGVector(dx: d.dx / l, dy: d.dy / l)
     }
 
 }

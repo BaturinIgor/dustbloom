@@ -313,7 +313,7 @@ struct BuyButton: View {
 
     var body: some View {
         let owned = (product == .founder && game.isFounder) || (product == .starter && game.starterBought)
-            || (product == .slot && game.hasSlot) || (product == .eventPass && game.eventPassActive)
+            || (product == .slot && game.hasSlot) || (product == .eventPass && game.eventPassActive) || (product == .carnival && game.carnPassActive)
             || (!BloomOffers.perk(product).isEmpty && game.hasPerk(BloomOffers.perk(product)))
             || (product == .islandPack && game.s.islandPacks >= 2)
         Button {

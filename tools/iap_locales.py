@@ -229,3 +229,44 @@ def table():
             assert len(n) <= 30 and len(d) <= 45, (loc, pid, n, d, len(d))
             out[pid].append((loc, n, d))
     return out
+
+
+# Carnival pass (stage "retention"): premium row of the week's carnival track. Name <= 30, description <= 45.
+IDS4 = ["bloom.carnival"]
+L4 = {
+ "en-US": [("Carnival Pass", "Pass row, +50% tickets and the Carnival look")],
+ "ru": [("Карнавальный пропуск", "Ряд пропуска, +50% билетиков и облик")],
+ "uk": [("Карнавальний пропуск", "Ряд пропуску, +50% квиточків і образ")],
+ "de-DE": [("Karnevalspass", "Passreihe, +50% Lose und Karnevalslook")],
+ "fr-FR": [("Pass du Carnaval", "Rangée pass, +50% de tickets et un look")],
+ "es-ES": [("Pase del Carnaval", "Fila del pase, +50% boletos y aspecto")],
+ "es-MX": [("Pase del Carnaval", "Fila del pase, +50% boletos y aspecto")],
+ "it": [("Pass del Carnevale", "Fila pass, +50% biglietti e aspetto")],
+ "pt-BR": [("Passe do Carnaval", "Fileira do passe, +50% bilhetes e visual")],
+ "pt-PT": [("Passe do Carnaval", "Fila do passe, +50% bilhetes e visual")],
+ "nl-NL": [("Kermispas", "Pasrij, +50% kaartjes en de kermislook")],
+ "pl": [("Przepustka karnawałowa", "Rząd przepustki, +50% biletów i wygląd")],
+ "tr": [("Karnaval Kartı", "Kart sırası, +%50 bilet ve görünüm")],
+ "ja": [("カーニバルパス", "パス報酬、チケット+50%、限定の見た目")],
+ "ko": [("카니발 패스", "패스 보상, 티켓 +50%, 카니발 외형")],
+ "zh-Hans": [("嘉年华通行证", "通行证奖励、彩票+50%和嘉年华外观")],
+ "zh-Hant": [("嘉年華通行證", "通行證獎勵、彩票+50%和嘉年華外觀")],
+ "ar-SA": [("بطاقة الكرنفال", "صف البطاقة و+50% تذاكر ومظهر الكرنفال")],
+ "th": [("พาสคาร์นิวัล", "แถวรางวัลพาส ตั๋ว +50% และชุดคาร์นิวัล")],
+ "vi": [("Vé lễ hội", "Hàng quà vé, +50% vé và diện mạo Lễ hội")],
+ "id": [("Pass Karnaval", "Baris pass, +50% tiket, tampilan Karnaval")],
+ "sv": [("Karnevalspass", "Passraden, +50% biljetter och looken")],
+}
+_old_table3 = table
+
+
+def table():
+    out = _old_table3()
+    for pid in IDS4:
+        out[pid] = []
+    for loc, rows in L4.items():
+        assert len(rows) == len(IDS4), loc
+        for pid, (n, d) in zip(IDS4, rows):
+            assert len(n) <= 30 and len(d) <= 45, (loc, pid, n, d, len(d))
+            out[pid].append((loc, n, d))
+    return out
