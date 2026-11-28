@@ -12,7 +12,7 @@ final class BloomTests: XCTestCase {
 
     func testWorldLoadsAndStartIslandIsFree() {
         let w = BloomWorld.load()
-        XCTAssertEqual(w.islands.count, 12)
+        XCTAssertEqual(w.islands.count, 16)
         XCTAssertEqual(w.islands[0].price, 0)
         XCTAssertTrue(w.islands.dropFirst().allSatisfy { $0.price > 0 })
         for b in w.bridges {
