@@ -61,6 +61,14 @@ def poly(cv, pts, c, a=255):
                 cv.put(x, y, c, a)
 
 
+def mirror(cv):
+    """Copy the left half onto the right: perfectly symmetric about the centre line (x 11.5)."""
+    px = cv.px
+    for y in range(cv.h):
+        for x in range(cv.w // 2):
+            px[cv.w - 1 - x, y] = px[x, y]
+
+
 def done(cv, name):
     cv.outline('ink')
     S.sprite('bloom_icon_' + name, cv)
@@ -99,13 +107,16 @@ def berry():
 
 
 def cotton():
-    cv = new(); shadow(cv)
-    line(cv, 12, 20, 12, 15, 'wood1'); line(cv, 13, 20, 13, 16, 'wood0')
-    for dx in (-5, 0, 5):                                   # brown sepals cup the boll: never a pearl
-        poly(cv, [(12 + dx * 0.6, 17), (12 + dx * 1.2 - 2, 13), (12 + dx * 1.2 + 2, 13)], 'wood2')
-    for (x, y, r) in ((7.5, 10, 3.8), (16.5, 10, 3.8), (12, 7, 4.2), (12, 12, 4)):
-        cv.disc(x, y, r, r * 0.9, 'cotton_d'); cv.disc(x - 0.5, y - 0.7, r - 0.9, r * 0.9 - 0.9, 'cotton')
-    cv.put(10, 5, 'white'); cv.put(6, 8, 'white')
+    cv = new()
+    # three fluffy puffs bursting from a brown star of sepals, short stem; left half mirrored
+    cv.rect(11, 18, 11, 21, 'wood1')
+    for (x, y, r) in ((6.5, 10, 4.2), (11.5, 7, 4.8)):
+        cv.disc(x, y, r, r * 0.92, 'cotton_d'); cv.disc(x - 0.3, y - 0.6, r - 0.9, r * 0.92 - 0.9, 'cotton')
+    cv.disc(11.5, 12, 4.4, 3.6, 'cotton_d'); cv.disc(11.5, 11.4, 3.6, 2.9, 'cotton')
+    # sepals on top of the puffs' lower edge, so they show
+    poly(cv, [(3, 14), (11.5, 19), (11.5, 15)], 'wood1'); poly(cv, [(6, 16), (11.5, 19), (11.5, 16.5)], 'wood2')
+    mirror(cv)
+    cv.put(9, 4, 'white'); cv.put(10, 4, 'white'); cv.put(5, 8, 'white')
     done(cv, 'cotton')
 
 
@@ -191,13 +202,15 @@ def jar(name, fill, fill_l, lid, lid_d, label=None):
 
 
 def honey():
-    cv = new(); shadow(cv, rx=7)
-    cv.disc(12, 14, 7, 6.4, 'honey_d'); cv.disc(12, 13.6, 6.2, 5.6, 'honey'); cv.disc(10, 12, 3, 3, 'honey_l')
-    cv.rect(7, 6, 17, 9, 'wood1'); cv.rect(7, 6, 17, 6, 'wood2')
-    poly(cv, [(13, 8), (16, 8), (15.5, 13), (14.5, 14), (13.5, 13)], 'honey')     # a drip over the rim
-    cv.put(9, 11, 'white'); cv.put(9, 12, 'white')
-    # little dipper
-    line(cv, 16, 2, 19, 7, 'wood2'); cv.rect(19, 6, 21, 8, 'honey_d')
+    cv = new()
+    # a round honey pot with a wooden lid and a dipper standing straight up
+    cv.disc(11.5, 14.5, 8, 6.4, 'honey_d'); cv.disc(11.5, 14, 7.2, 5.6, 'honey')
+    cv.rect(5, 7, 11, 9, 'wood1'); cv.rect(5, 7, 11, 7, 'wood2')
+    poly(cv, [(4, 9), (11.5, 9), (11.5, 12), (6, 12)], 'honey_d')      # honey running over the rim
+    poly(cv, [(5, 9), (11.5, 9), (11.5, 11), (7, 11)], 'honey')
+    mirror(cv)
+    cv.disc(8, 14, 2.4, 2.6, 'honey_l'); cv.put(7, 13, 'white'); cv.put(7, 14, 'white')
+    cv.rect(11, 1, 12, 7, 'wood2'); cv.rect(10, 2, 13, 3, 'wood1')
     done(cv, 'honey')
 
 
@@ -270,13 +283,15 @@ def brick():
 
 def bar(name, c0, c1, c2, c3):
     cv = new()
-    # one big ingot in three-quarter view: bright top face, darker front, a stamp
-    poly(cv, [(7, 7), (17, 7), (21, 12), (3, 12)], c2)
-    cv.rect(3, 12, 21, 18, c1)
-    poly(cv, [(17, 7), (21, 12), (21, 18), (20, 18), (20, 12.5)], c0)
-    cv.rect(3, 18, 21, 19, c0)
-    line(cv, 8, 8, 15, 8, c3); line(cv, 5, 11, 7, 9, c3)
-    cv.rect(9, 14, 15, 16, c0); cv.rect(10, 14, 14, 15, c2)          # the stamp
+    # a classic ingot seen from the front: narrow bright top, wide front, symmetric
+    poly(cv, [(6, 7), (12, 7), (12, 11), (3, 11)], c2)
+    cv.rect(3, 11, 11, 17, c1)
+    cv.rect(3, 17, 11, 18, c0)
+    line(cv, 4, 11, 6, 8, c3)
+    mirror(cv)
+    line(cv, 7, 8, 16, 8, c3)
+    cv.rect(9, 13, 14, 15, c0); cv.rect(10, 13, 13, 14, c2)          # the stamp, centred
+    cv.rect(4, 12, 4, 16, c2)
     done(cv, name)
 
 
@@ -363,14 +378,16 @@ def ring():
 
 
 def crown():
-    cv = new(); shadow(cv)
-    poly(cv, [(3, 18), (3, 8), (7, 12), (12, 4), (17, 12), (21, 8), (21, 18)], 'au1')
-    cv.rect(3, 15, 21, 18, 'au0'); cv.rect(3, 15, 21, 15, 'au2')
-    for (x, y, c) in ((7, 16, 'berry'), (12, 16, 'cr1'), (17, 16, 'berry')):
-        cv.disc(x, y + 0.5, 1.3, 1.3, c)
-    for (x, y) in ((3, 7), (12, 3), (21, 7)):
-        cv.disc(x, y, 1.2, 1.2, 'au3')
-    line(cv, 6, 12, 11, 6, 'au3')
+    cv = new()
+    # three points, a band with three gems; drawn on the left and mirrored
+    poly(cv, [(3, 18), (3, 7), (7.5, 12), (12, 4), (12, 18)], 'au1')
+    poly(cv, [(3, 8), (3, 14), (5, 12)], 'au2')
+    cv.rect(3, 15, 11, 18, 'au0'); cv.rect(3, 15, 11, 15, 'au2')
+    cv.disc(3, 6.5, 1.3, 1.3, 'au3'); cv.rect(6, 16, 7, 17, 'berry'); cv.put(6, 16, 'berry_l')
+    mirror(cv)
+    cv.disc(11.5, 3.5, 1.5, 1.5, 'au3')
+    cv.rect(10, 15, 13, 18, 'au0'); cv.rect(10, 15, 13, 15, 'au2'); cv.rect(11, 16, 12, 17, 'cr1'); cv.put(11, 16, 'cr2')
+    line(cv, 6, 11, 10, 7, 'au3')
     done(cv, 'crown')
 
 
