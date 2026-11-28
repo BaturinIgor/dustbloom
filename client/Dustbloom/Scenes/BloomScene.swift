@@ -85,8 +85,8 @@ final class BloomScene: SKScene {
     private var stickStart: TimeInterval = 0
     private var stickMoved: CGFloat = 0
     private var stickVec = CGVector.zero
-    private let stickBase = SKShapeNode(circleOfRadius: 56)
-    private let stickKnob = SKShapeNode(circleOfRadius: 26)
+    private let stickBase = SKSpriteNode()
+    private let stickKnob = SKSpriteNode()
     private let stickR: CGFloat = 56
 
     // timers
@@ -151,11 +151,16 @@ final class BloomScene: SKScene {
         camera = cam
         Sfx.prepare()
 
-        stickBase.fillColor = UIColor(white: 1, alpha: 0.14)
-        stickBase.strokeColor = UIColor(white: 1, alpha: 0.5)
-        stickBase.lineWidth = 4
-        stickKnob.fillColor = UIColor(white: 1, alpha: 0.75)
-        stickKnob.strokeColor = .clear
+        // pre-drawn at 2x so the edges stay smooth on Retina (was two SKShapeNodes)
+        let baseImg = UIGraphicsImageRenderer(size: CGSize(width: 116, height: 116)).image { ctx in
+            let r = CGRect(x: 2, y: 2, width: 112, height: 112)
+            UIColor(white: 1, alpha: 0.14).setFill(); ctx.cgContext.fillEllipse(in: r)
+            UIColor(white: 1, alpha: 0.5).setStroke(); ctx.cgContext.setLineWidth(4); ctx.cgContext.strokeEllipse(in: r)
+        }
+        stickBase.texture = SKTexture(image: baseImg)
+        stickBase.size = CGSize(width: 116, height: 116)
+        stickKnob.texture = circleTexture(px: 104, line: 0, fill: 0.75)
+        stickKnob.size = CGSize(width: 52, height: 52)
         stickBase.addChild(stickKnob)
         stickBase.isHidden = true
         stickBase.zPosition = 5000
@@ -771,8 +776,16 @@ final class BloomScene: SKScene {
                          .removeFromParent()]))
     }
 
+    /// Live short-lived particles. A busy moment (combo + coin rain + meteor + wind) could pile up
+    /// hundreds of per-frame custom actions; past the cap new ones are simply skipped.
+    private var liveParticles = 0
+    private let particleCap = 90
+
     private func particle(_ name: String, at p: CGPoint, v: CGVector, life: Double, z: CGFloat = 2500, gravity: Bool = true) {
+        guard liveParticles < particleCap else { return }
+        liveParticles += 1
         let n = SKSpriteNode(texture: tex(name))
+        n.name = "pt"
         n.position = p
         n.zPosition = z
         n.zRotation = CGFloat.random(in: -1...1)
@@ -784,6 +797,7 @@ final class BloomScene: SKScene {
                 node.position = CGPoint(x: p.x + v.dx * CGFloat(tt), y: p.y + v.dy * CGFloat(tt) + CGFloat(fall * tt * tt * 3))
             }, .sequence([.wait(forDuration: life * 0.6), .fadeOut(withDuration: life * 0.4)]),
                     .rotate(byAngle: CGFloat.random(in: -4...4), duration: life)]),
+            .run { [weak self] in self?.liveParticles -= 1 },
             .removeFromParent()]))
     }
 
@@ -1040,7 +1054,7 @@ final class BloomScene: SKScene {
         default: return
         }
         ambientTimer += dt
-        guard ambientTimer > rate, ambientCount < 60 else { return }
+        guard ambientTimer > rate, ambientCount < 40 else { return }
         ambientTimer = 0
         let hw = size.width / zoom / 2 + 10, hh = size.height / zoom / 2 + 10
         let c = cam.position
@@ -1205,6 +1219,11 @@ final class BloomScene: SKScene {
                 fpsFrames = 0; fpsClock = 0; fpsWorst = 0; fpsLong = 0; fpsOver17 = 0
             }
         }
+        // behind an open panel the world only idles: half the frame rate keeps the phone cool
+        if let v = view {
+            let fps = game.panel != nil ? 30 : 60
+            if v.preferredFramesPerSecond != fps { v.preferredFramesPerSecond = fps }
+        }
         if freeze > 0 {
             freeze -= dt
             if freeze <= 0 { world.speed = 1 }
@@ -1242,7 +1261,11 @@ final class BloomScene: SKScene {
         nearbyTimer += dt
         if nearbyTimer > 0.15 { nearbyTimer = 0; updateNearby() }
         saveTimer += dt
-        if saveTimer > 10 { saveTimer = 0; game.save() }
+        if saveTimer > 10 {
+            saveTimer = 0; game.save()
+            // re-sync the particle count in case a node left without running its last action
+            liveParticles = world.children.reduce(0) { $0 + ($1.name == "pt" ? 1 : 0) }
+        }
         if game.tutorialIndex < 99, Int(saveTimer * 2) != Int((saveTimer - dt) * 2) { game.advanceTutorial() }
 
         updateCamera(dt)
@@ -1431,10 +1454,7 @@ final class BloomScene: SKScene {
 
     /// Talent "Землетряс": a ring that hits everything around the hero.
     private func quake(dmg: Int, mult: Int) {
-        let ring = SKShapeNode(circleOfRadius: 4)
-        ring.strokeColor = UIColor(red: 1, green: 0.8, blue: 0.4, alpha: 0.9)
-        ring.lineWidth = 1.5
-        ring.fillColor = .clear
+        let ring = ringSprite(diameter: 8, color: UIColor(red: 1, green: 0.8, blue: 0.4, alpha: 0.9))
         ring.position = CGPoint(x: heroPos.x, y: heroPos.y + 2)
         ring.zPosition = 2600
         world.addChild(ring)
@@ -2270,13 +2290,12 @@ final class BloomScene: SKScene {
     }
 
     private func splash(at p: CGPoint) {
-        let ring = SKShapeNode(ellipseOf: CGSize(width: 6, height: 3))
-        ring.strokeColor = UIColor(white: 1, alpha: 0.8)
-        ring.lineWidth = 0.6
+        let ring = ringSprite(diameter: 6, color: UIColor(white: 1, alpha: 0.8))
+        ring.yScale = 0.5
         ring.position = p
         ring.zPosition = -960
         world.addChild(ring)
-        ring.run(.sequence([.group([.scale(to: 2.4, duration: 0.5), .fadeOut(withDuration: 0.5)]), .removeFromParent()]))
+        ring.run(.sequence([.group([.scaleX(to: 2.4, y: 1.2, duration: 0.5), .fadeOut(withDuration: 0.5)]), .removeFromParent()]))
         for _ in 0..<4 {
             particle("bloom_fx_spark", at: p, v: CGVector(dx: CGFloat.random(in: -10...10), dy: CGFloat.random(in: 10...18)), life: 0.35, z: -955)
         }
@@ -2976,6 +2995,32 @@ final class BloomScene: SKScene {
             game.showToast(BloomToast(title: tr("Хозяин пещеры!"), subtitle: tr("Отходи, когда вокруг него краснеет земля")))
         default: break
         }
+    }
+
+    /// Pre-drawn white ring/disc textures (tinted with color + colorBlendFactor). SKShapeNodes cost a
+    /// tessellation and a draw call of their own every frame and break sprite batching.
+    private var circleCache: [String: SKTexture] = [:]
+    private func circleTexture(px: CGFloat, line: CGFloat, fill: CGFloat) -> SKTexture {
+        let key = "\(px)-\(line)-\(fill)"
+        if let t = circleCache[key] { return t }
+        let img = UIGraphicsImageRenderer(size: CGSize(width: px, height: px)).image { ctx in
+            let rect = CGRect(x: line / 2 + 1, y: line / 2 + 1, width: px - line - 2, height: px - line - 2)
+            if fill > 0 { UIColor(white: 1, alpha: fill).setFill(); ctx.cgContext.fillEllipse(in: rect) }
+            if line > 0 { UIColor.white.setStroke(); ctx.cgContext.setLineWidth(line); ctx.cgContext.strokeEllipse(in: rect) }
+        }
+        let t = SKTexture(image: img)
+        circleCache[key] = t
+        return t
+    }
+
+    /// A thin expanding ring (splashes, quake) as a sprite.
+    private func ringSprite(diameter: CGFloat, color: UIColor) -> SKSpriteNode {
+        let n = SKSpriteNode(texture: circleTexture(px: 64, line: 3, fill: 0))
+        n.size = CGSize(width: diameter, height: diameter)
+        n.color = color
+        n.colorBlendFactor = 1
+        n.alpha = color.cgColor.alpha
+        return n
     }
 
     private lazy var slamRingTexture: SKTexture = {

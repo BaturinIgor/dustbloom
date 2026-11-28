@@ -37,7 +37,7 @@ assert sum(p for p, _ in ACHIEVEMENTS.values()) <= 1000
 def badge(sprite):
     """512x512 PNG: the sprite, pixel-scaled, on a round gold-rimmed plate."""
     from PIL import Image, ImageDraw
-    src = Image.open(os.path.join(ASSETS, sprite + ".imageset", sprite + ".png")).convert("RGBA")
+    src = Image.open(os.path.join(ASSETS, "Bloom.spriteatlas", sprite + ".imageset", sprite + ".png")).convert("RGBA")
     im = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.ellipse((8, 8, 504, 504), fill=(132, 196, 236, 255), outline=(255, 208, 64, 255), width=20)

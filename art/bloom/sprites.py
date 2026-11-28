@@ -1500,8 +1500,18 @@ def build_all():
     return world
 
 
+# In-game sprites live in one sprite atlas so SpriteKit can batch them into a few draw calls
+# (431 separate textures meant hundreds of draw calls a frame: the phone ran hot).
+ATLAS = os.path.join(ASSETS, 'Bloom.spriteatlas')
+OUTSIDE_ATLAS = {'bloom_splash_bg', 'bloom_logo', 'bloom_hero_happy'}   # SwiftUI-only screens
+
+
+def imageset_dir(name):
+    return os.path.join(ASSETS if name in OUTSIDE_ATLAS else ATLAS, name + '.imageset')
+
+
 def save_imageset(name, im):
-    d = os.path.join(ASSETS, name + '.imageset')
+    d = imageset_dir(name)
     os.makedirs(d, exist_ok=True)
     im.save(os.path.join(d, name + '.png'))
     with open(os.path.join(d, 'Contents.json'), 'w') as f:
