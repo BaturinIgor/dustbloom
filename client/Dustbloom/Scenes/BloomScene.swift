@@ -300,6 +300,12 @@ final class BloomScene: SKScene {
         if let id = UserDefaults.standard.string(forKey: "bloomSolve") {
             run(.sequence([.wait(forDuration: 3), .run { [weak self] in self?.debugSolve(id) }]))
         }
+        // -bloomMusicTour: hop meadow -> sand -> mushroom, then quick flips, to check music changes (log [music])
+        if ProcessInfo.processInfo.arguments.contains("-bloomMusicTour") {
+            let hops: [(Double, Int)] = [(4, 6), (4, 8), (0.5, 6), (0.5, 8), (4, 0), (4, 6), (0.6, 0), (4, 0)]
+            run(.sequence(hops.map { d, i in .sequence([.wait(forDuration: d), .run { [weak self] in
+                print(String(format: "[music] hero on island %d at %.1f s", i, self?.now ?? 0)); self?.game.teleport(to: i) }]) }))
+        }
         // -bloomChests N: several chests at once, to check each one opens
         let nChests = UserDefaults.standard.integer(forKey: "bloomChests")
         if nChests > 0 {
@@ -3720,6 +3726,10 @@ final class BloomScene: SKScene {
         if to.hasPrefix("puzzle:"), let pz = puzzles[String(to.dropFirst(7))] { c = pz.tiles.first?.cell }
         if to.hasPrefix("hut:"), let i = Int(to.dropFirst(4)) { c = hutNodes[i]?.cell }
         if to.hasPrefix("stone:"), let i = Int(to.dropFirst(6)) { c = stoneNodes[i]?.cell }
+        if to.hasPrefix("tile:") {   // tile:45,11
+            let xy = to.dropFirst(5).split(separator: ",").compactMap { Int($0) }
+            if xy.count == 2 { c = Cell(x: xy[0], y: xy[1] + 1) }
+        }
         guard let c else { print("[bloom] goTo \(to): not placed"); return }
         heroPos = CGPoint(x: CGFloat(c.x) * T + 8, y: CGFloat(c.y - 1) * T + 8)
         print("[bloom] goTo \(to) at \(c.x),\(c.y)")

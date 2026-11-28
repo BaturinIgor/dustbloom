@@ -1,4 +1,5 @@
 import AVFoundation
+import QuartzCore
 
 /// Biome music (audio/generate_music.py). One loop per biome, crossfaded when the hero
 /// walks onto an island with another biome. Ambient session, so the player's own music wins.
@@ -60,12 +61,20 @@ enum Music {
             var delay = 0.0
             if let old, old != t, let o = players[old], o.isPlaying {
                 o.setVolume(0, fadeDuration: 1.2)
-                q.asyncAfter(deadline: .now() + 1.3) { if o.volume < 0.01 { o.pause() } }
+                // only if the player has not come back to that tune in the meantime (A -> B -> A quickly)
+                q.asyncAfter(deadline: .now() + 1.3) { if playing != old, o.volume < 0.01 { o.pause() } }
                 delay = 0.7
             }
             p.volume = 0
+            #if DEBUG
+            let t0 = CACurrentMediaTime()
+            print(String(format: "[music] %@ -> %@ (fade out 1.2 s, in after %.1f s)", old?.rawValue ?? "-", t.rawValue, delay))
+            #endif
             q.asyncAfter(deadline: .now() + delay) {
                 guard playing == t else { return }
+                #if DEBUG
+                print(String(format: "[music] %@ starts fading in at +%.2f s", t.rawValue, CACurrentMediaTime() - t0))
+                #endif
                 if !p.isPlaying { p.currentTime = 0; p.play() }
                 p.setVolume(level, fadeDuration: 2.2)
             }
