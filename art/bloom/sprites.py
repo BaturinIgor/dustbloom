@@ -1882,6 +1882,13 @@ def pet(kind, f):
         cv.put(13, 3 - b, 'iron'); cv.put(13, 2 - b, 'iron_l'); cv.disc(11.5, 7.5 - b, 2, 1.2, 'white')
         cv.put(12, 5 - b, 'ink'); cv.put(14, 7 - b, 'ink'); cv.disc(2.5, 7 - f, 2.6, 2, 'iron'); cv.put(1, 6 - f, 'white')
         cv.rect(5, 12, 5, 12, 't0'); cv.rect(9, 12, 9, 12, 't0')
+    elif kind == 'hog':
+        cv.disc(7, 9 - b, 5, 3.6, 't0')                      # spiky back
+        for sx in range(3, 12, 2):
+            cv.put(sx, 5 - b, 't0'); cv.put(sx + 1, 6 - b, 't1')
+        cv.disc(7, 10 - b, 4.2, 2.6, 't1'); cv.put(5, 8 - b, 't2'); cv.put(8, 7 - b, 't2')
+        cv.disc(11.5, 10 - b, 2.6, 2.2, 'd3'); cv.put(14, 10 - b, 'ink'); cv.put(12, 9 - b, 'ink'); cv.put(11, 11 - b, 'cheek')
+        cv.rect(5, 13, 5, 13, 't0'); cv.rect(10, 13, 10, 13, 't0')
     else:  # owl
         cv.disc(8, 8 - b, 5, 5, 't1'); cv.disc(8, 9.5 - b, 3.4, 3, 't2')
         cv.disc(6, 6 - b, 1.8, 1.8, 'white'); cv.disc(10, 6 - b, 1.8, 1.8, 'white')
@@ -1926,7 +1933,7 @@ def decor_items():
 
 
 def folk():
-    for k in ('bee', 'fox', 'owl'):
+    for k in ('bee', 'fox', 'owl', 'hog'):
         for f in range(2):
             pet(k, f)
     decor_items()
@@ -1939,6 +1946,7 @@ def folk():
     league_badges()
     flame_icon()
     content4()
+    content5()
 
 
 # ---------------------------------------------------------------- automation: garden huts (plot + 3 levels), teleport stones
@@ -2365,6 +2373,100 @@ def content4():
     altar(); pick3(); fx4()
     for n in FINDS4:
         find4(n)
+
+
+def content5():
+    """Living play: the ridden dust-strider, the sack thief, the wandering merchant."""
+    # dust-strider: a fluffy long-legged goat-like mount with a saddle, facing right. f 0..3 run, idle = 4
+    for f in range(5):
+        cv = Canvas(24, 18)
+        k = f if f < 4 else 0
+        bob = (0, 1, 0, 1)[k] if f < 4 else 0
+        legs = ((-1, 1, 1, -1), (0, 0, 0, 0), (1, -1, -1, 1), (0, 0, 0, 0))[k] if f < 4 else (0, 0, 0, 0)
+        gy = 18 - BASE - 1
+        # legs (back pair darker)
+        for i, (lx, c) in enumerate(((6, 'd0'), (9, 'd1'), (15, 'd0'), (18, 'd1'))):
+            sw = legs[i]
+            cv.rect(lx + sw, gy - 4, lx + sw, gy, c)
+            cv.put(lx + sw, gy, 'ink'); cv.put(lx + sw + 1, gy, 'ink')
+        by = gy - 6 - bob
+        # fluffy body
+        cv.disc(12, by - 1, 8.4, 4.4, 'canvas_w')
+        cv.disc(12, by + 0.5, 7.6, 3, 'u3')
+        for xx in range(5, 20, 3):
+            cv.put(xx, by - 5, 'white'); cv.put(xx + 1, by - 4, 'white')
+        # tail tuft
+        cv.disc(3.5, by - 2, 1.8, 1.6, 'canvas_w'); cv.put(3, by - 3, 'white')
+        # neck and head
+        cv.rect(18, by - 7, 20, by - 2, 'canvas_w')
+        cv.disc(21, by - 8, 2.8, 2.4, 'canvas_w')
+        cv.put(23, by - 7, 'cream_d')                    # nose
+        cv.put(21, by - 9, 'ink')                        # eye
+        cv.put(20, by - 7, 'cheek')
+        # curled horns
+        cv.put(19, by - 11, 'gold_d'); cv.put(20, by - 12, 'gold_d'); cv.put(21, by - 12, 'gold'); cv.put(22, by - 11, 'gold')
+        # saddle with a red blanket
+        cv.rect(9, by - 5, 15, by - 3, 'canvas_r'); cv.rect(9, by - 3, 15, by - 3, 'berry_d')
+        cv.rect(10, by - 6, 14, by - 6, 't1'); cv.put(10, by - 7, 't2'); cv.put(14, by - 7, 't2')
+        cv.outline('ink')
+        sprite('bloom_mount_%s' % ('idle' if f == 4 else 'run_%d' % f), cv)
+    # sack thief: a masked little mole running with a bulging sack. f 0/1 run, 2 = dizzy (caught)
+    for f in range(3):
+        cv = Canvas(18, 16)
+        gy = 16 - BASE - 1
+        b = 1 if f == 1 else 0
+        # sack on its back
+        cv.disc(5, gy - 7 - b, 4.4, 4.2, 'd2'); cv.disc(4, gy - 8 - b, 2.6, 2.4, 'd3')
+        cv.rect(4, gy - 12 - b, 6, gy - 11 - b, 'd1'); cv.put(5, gy - 13 - b, 'd0')
+        cv.put(3, gy - 6 - b, 'gold'); cv.put(7, gy - 5 - b, 'gold_l')       # coins peeking out
+        # body
+        cv.disc(11, gy - 4 - b, 4.6, 3.8, 'r1'); cv.disc(11.5, gy - 3 - b, 3, 2.2, 'r2')
+        # head + mask
+        cv.disc(14, gy - 7 - b, 3, 2.8, 'r1')
+        cv.rect(12, gy - 8 - b, 16, gy - 7 - b, 'ink')
+        if f == 2:
+            cv.put(13, gy - 8 - b, 'white'); cv.put(15, gy - 7 - b, 'white')
+        else:
+            cv.put(13, gy - 8 - b, 'white'); cv.put(15, gy - 8 - b, 'white')
+        cv.put(17, gy - 6 - b, 'cheek')
+        # feet
+        lf = (0, 1, 0)[f]
+        cv.rect(9, gy - lf, 10, gy - lf, 'r0'); cv.rect(13, gy - (1 - lf), 14, gy - (1 - lf), 'r0')
+        cv.outline('ink')
+        if f == 2:   # little stars over its head
+            for sx, sy in ((11, 1), (15, 0)):
+                cv.put(sx, sy, 'gold_l'); cv.put(sx - 1, sy + 1, 'gold'); cv.put(sx + 1, sy + 1, 'gold')
+        sprite('bloom_thief_%s' % ('dizzy' if f == 2 else str(f)), cv)
+    # wandering merchant: a round seed-folk with a towering backpack of wares, f 0/1 breathing
+    for f in range(2):
+        cv = Canvas(30, 32)
+        x, y = 15, 32 - BASE - 1
+        b = f
+        # backpack behind
+        cv.rect(x - 9, y - 22 + b, x + 1, y - 6, 't1'); cv.rect(x - 9, y - 22 + b, x + 1, y - 21 + b, 't2')
+        cv.rect(x - 8, y - 19 + b, x, y - 17 + b, 'canvas_r')
+        cv.disc(x - 6, y - 25 + b, 2.6, 2.2, 'gem'); cv.put(x - 7, y - 26 + b, 'gem_l')       # a crystal on top
+        cv.disc(x - 2, y - 24 + b, 2.2, 2, 'gold'); cv.put(x - 2, y - 25 + b, 'gold_l')       # a gold pot
+        cv.rect(x - 10, y - 14, x - 10, y - 4, 't0')
+        # feet and body
+        cv.rect(x - 4, y - 1, x - 2, y, 'd0'); cv.rect(x + 2, y - 1, x + 4, y, 'd0')
+        cv.disc(x, y - 7 + b * 0.5, 6.2, 6.4 - b * 0.4, 'd2')
+        for yy in range(int(y - 6), int(y - 1)):
+            cv.put(x + 5, yy, 'd1'); cv.put(x + 4, yy + 1, 'd1')
+        cv.rect(x - 4, y - 2, x + 4, y - 2, 'd1')
+        cv.rect(x - 6, y - 8, x + 6, y - 7, 'canvas_r')                                       # sash
+        cv.rect(x + 7, y - 7, x + 8, y - 5, 'd1')
+        ey = int(y - 10 + b)
+        cv.put(x - 2, ey, 'ink'); cv.put(x + 2, ey, 'ink'); cv.put(x - 2, ey - 1, 'ink'); cv.put(x + 2, ey - 1, 'ink')
+        cv.rect(x - 2, ey + 2, x + 2, ey + 2, 't0')                                           # moustache
+        cv.put(x - 4, ey + 1, 'cheek'); cv.put(x + 4, ey + 1, 'cheek')
+        top = int(y - 14 + b)
+        cv.rect(x - 7, top + 2, x + 7, top + 2, 'gold_d'); cv.disc(x, top, 4.6, 2.8, 'gold')    # wide straw hat
+        cv.rect(x - 4, top + 1, x + 4, top + 1, 'canvas_r')
+        # a lantern on a stick
+        cv.rect(x + 10, y - 16, x + 10, y - 3, 't1'); cv.rect(x + 9, y - 19, x + 12, y - 16, 'r0'); cv.rect(x + 10, y - 18, x + 11, y - 17, 'fire2')
+        cv.outline('ink')
+        sprite('bloom_merchant_%d' % f, cv)
 
 
 if __name__ == '__main__':

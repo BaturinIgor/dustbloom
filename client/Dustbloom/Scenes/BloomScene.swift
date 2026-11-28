@@ -1169,6 +1169,11 @@ final class BloomScene: SKScene {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let t = stickTouch, touches.contains(t) else { return }
         if stickMoved < 10 && t.timestamp - stickStart < 0.35 { tap(t.location(in: world)) }
+        else if stickMoved > 26 && t.timestamp - stickStart < 0.24 {
+            // a quick flick: dash that way
+            let k = stickKnob.position, l = max(0.01, hypot(k.x, k.y))
+            dash(CGVector(dx: k.x / l, dy: k.y / l))
+        }
         endStick()
     }
 
@@ -1182,6 +1187,7 @@ final class BloomScene: SKScene {
 
     private func tap(_ p: CGPoint) {
         if fishing != nil { reelIn(); return }
+        if tapWeakSpot(p) { return }
         // a tapped chest opens if the hero is close; otherwise say where to go
         if let i = chests.firstIndex(where: { hypot($0.node.position.x - p.x, $0.node.position.y + 6 - p.y) < 14 }) {
             let c = chests[i].node.position
@@ -1252,6 +1258,7 @@ final class BloomScene: SKScene {
         updateEventPickups(dt)
         updateHappenings(dt)
         updateLife(dt)
+        updatePlay(dt)
 
         spawnTimer += dt
         if spawnTimer > game.respawnInterval {
@@ -1298,11 +1305,17 @@ final class BloomScene: SKScene {
     private func moveHero(_ dt: TimeInterval) {
         let len = fainted ? 0 : hypot(stickVec.dx, stickVec.dy)
         // ease towards the stick: quick to start (about 0.1 s), a touch softer to stop
-        let speed: CGFloat = 54 * game.runSpeed * windBoost * min(1, len * 1.35)
+        let speed: CGFloat = 54 * game.runSpeed * windBoost * (riding ? 1.45 : 1) * min(1, len * 1.35)
         let want = len > 0.15 ? CGVector(dx: stickVec.dx / len * speed, dy: stickVec.dy / len * speed) : .zero
         let ease = 1 - exp(-CGFloat(dt) * (len > 0.15 ? 22 : 16))
-        vel.dx += (want.dx - vel.dx) * ease
-        vel.dy += (want.dy - vel.dy) * ease
+        if dashLeft > 0 {
+            dashLeft -= dt
+            vel = CGVector(dx: dashDir.dx * 175, dy: dashDir.dy * 175)
+            dashTrail(dt)
+        } else {
+            vel.dx += (want.dx - vel.dx) * ease
+            vel.dy += (want.dy - vel.dy) * ease
+        }
         if len <= 0.15, hypot(vel.dx, vel.dy) < 2 { vel = .zero }
         let moving = hypot(vel.dx, vel.dy) > 6
         animClock += dt
@@ -1324,7 +1337,8 @@ final class BloomScene: SKScene {
             if vel.dy > abs(vel.dx) * 0.9 { facingUp = true } else if vel.dy < 0 || abs(vel.dx) > vel.dy * 1.2 { facingUp = false }
             pickNode.zPosition = facingUp ? -1 : 1
             let f = Int(animClock * 10) % 4
-            heroSprite.texture = tex(game.heroPrefix + (facingUp ? "back_" : "") + "run_\(f)")
+            heroSprite.texture = tex(game.heroPrefix + (facingUp ? "back_" : "") + (riding ? "idle_0" : "run_\(f)"))
+            if riding { mountNode.texture = tex("bloom_mount_run_\(Int(animClock * 12) % 4)") }
             collectFlowers()
             dustClock += dt
             if dustClock > 0.17 {
@@ -1345,6 +1359,7 @@ final class BloomScene: SKScene {
             if working { facingUp = false; pickNode.zPosition = 1 }
         }
         heroSprite.xScale = facing
+        updateRide(dt, moving: moving)
         hero.position = CGPoint(x: (heroPos.x * zoom).rounded() / zoom, y: (heroPos.y * zoom).rounded() / zoom)
         hero.zPosition = 500 - heroPos.y
     }
@@ -1447,6 +1462,7 @@ final class BloomScene: SKScene {
         heroHits += 1
         if game.hasT("d5"), !chActive, heroHits % 15 == 0 { quake(dmg: dmg, mult: mult) }
         applyHit(r, dmg: dmg, mult: mult, dir: facing)
+        if res[r.cell] === r { maybeWeakSpot(r, dmg: dmg) }
     }
 
     private var heroHits = 0
@@ -1575,6 +1591,7 @@ final class BloomScene: SKScene {
                                       self.puff(at: CGPoint(x: p.x + dir * 14, y: p.y), n: 7)
                                       self.shake(1.6)
                                       self.buzz(self.light, 0.7)
+                                      self.toppleInto(from: r.cell, dir: dir)
                                   },
                                   .group([.fadeOut(withDuration: 0.25), .moveBy(x: 0, y: -2, duration: 0.25)]),
                                   .removeFromParent()]))
@@ -1807,6 +1824,9 @@ final class BloomScene: SKScene {
                 if d < min(best, 20) { best = d; n = .waystone(i) }
             }
         }
+        if let m = merchant, hypot(m.node.position.x - heroPos.x, m.node.position.y - heroPos.y) < min(best, 24) {
+            best = hypot(m.node.position.x - heroPos.x, m.node.position.y - heroPos.y); n = .merchant
+        }
         // an island sign wins when it is closer than the building (or the building is a bit far)
         best = n == nil ? 26 : min(26, best + 6)
         do {
@@ -1957,7 +1977,9 @@ final class BloomScene: SKScene {
         guard happeningMeter >= happeningAt, fishing == nil, goldenLeft <= 0, dungeon == nil else { return }
         happeningMeter = 0
         happeningAt = Int.random(in: 18...30)
-        var pool = ["flock", "golden", "coins", "wind", "meteor", "treasure"]
+        var pool = ["flock", "golden", "coins", "wind", "meteor", "treasure", "thief", "thief", "merchant"]
+        if thief != nil { pool.removeAll { $0 == "thief" } }
+        if merchant != nil || game.level < 3 { pool.removeAll { $0 == "merchant" } }
         pool.removeAll { $0 == lastHappening }
         if !chests.isEmpty { pool.removeAll { $0 == "treasure" } }
         fireHappening(pool.randomElement() ?? "coins")
@@ -1971,6 +1993,8 @@ final class BloomScene: SKScene {
         case "golden": goldenThing()
         case "wind": wind()
         case "meteor": meteor()
+        case "thief": spawnThief()
+        case "merchant": spawnMerchant()
         case "treasure":
             spawnChest(near: true)
             game.showToast(BloomToast(title: tr("Клад!"), subtitle: tr("Рядом появился сундук")))
@@ -2598,7 +2622,7 @@ final class BloomScene: SKScene {
         f.shadow.position = CGPoint(x: f.pos.x, y: f.pos.y - 0.5)
         // touch hurts the hero
         // the boss hurts only with its telegraphed slam, never by bumping into you
-        if d < 7 * f.scale, !f.boss, now >= f.stunUntil, now >= hurtUntil, !fainted { hurtHero(f) }
+        if d < 7 * f.scale, !f.boss, now >= f.stunUntil, now >= hurtUntil, dashLeft <= 0, !fainted { hurtHero(f) }
     }
 
     private func nearestFoe(within r: CGFloat) -> Foe? {
@@ -3223,9 +3247,45 @@ final class BloomScene: SKScene {
     }
 
     /// The companion trots a little behind the hero; the bee hovers a bit higher.
+    /// The pet runs off to pick flowers near the hero and brings them back.
+    private var petFlower: Cell?
+    private var petLook: TimeInterval = 0
+
     private func updatePet(_ dt: TimeInterval) {
         guard let n = petNode else { return }
-        let target = CGPoint(x: heroPos.x - facing * 13, y: heroPos.y - 2)
+        var target = CGPoint(x: heroPos.x - facing * 13, y: heroPos.y - 2)
+        petLook -= dt
+        if petFlower == nil, petLook <= 0, dungeon == nil {
+            petLook = 0.6
+            let hc = heroCell
+            var best: (Cell, CGFloat)?
+            for dx in -4...4 {
+                for dy in -3...3 {
+                    let c = Cell(x: hc.x + dx, y: hc.y + dy)
+                    guard let f = flowers[c] else { continue }
+                    let d = hypot(f.position.x - petPos.x, f.position.y - petPos.y)
+                    if d < (best?.1 ?? 70) { best = (c, d) }
+                }
+            }
+            petFlower = best?.0
+        }
+        if let c = petFlower {
+            if let f = flowers[c], hypot(f.position.x - heroPos.x, f.position.y - heroPos.y) < 90 {
+                target = f.position
+                if hypot(f.position.x - petPos.x, f.position.y - petPos.y) < 5 {
+                    flowers[c] = nil
+                    petFlower = nil
+                    f.removeAllActions()
+                    f.run(.sequence([.group([.moveTo(y: f.position.y + 8, duration: 0.2), .fadeOut(withDuration: 0.2)]), .removeFromParent()]))
+                    for _ in 0..<4 { petal(at: f.position) }
+                    game.add(.flower, game.flowerFactor)
+                    game.gainXP(1)
+                    showPickup("flower", sprite: BItem.flower.sprite, amount: game.flowerFactor, color: UIColor(red: 1, green: 0.7, blue: 0.8, alpha: 1))
+                    Sfx.playThrottled(.sparkle, gap: 0.1, volume: 0.4)
+                    game.bump("petflower")
+                }
+            } else { petFlower = nil }
+        }
         let d = hypot(target.x - petPos.x, target.y - petPos.y)
         if d > 200 { petPos = target } else if d > 3 {
             let k = min(1, CGFloat(dt) * (d > 30 ? 7 : 4))
@@ -4188,6 +4248,290 @@ final class BloomScene: SKScene {
             demoCheckPos = heroPos
         }
     }
+
+    // MARK: - living play: weak spots, falling trees, dash, the dust-strider, the thief, the merchant
+
+    private var weakSpot: (r: Res, node: SKSpriteNode, until: TimeInterval)?
+
+    /// Now and then a glint shows on something that needs a few more hits: tap it for a big blow.
+    private func maybeWeakSpot(_ r: Res, dmg: Int) {
+        guard weakSpot == nil, !chActive, r.kind != .pond, r.hp > dmg * 2, Double.random(in: 0..<1) < 0.22 else { return }
+        let n = SKSpriteNode(texture: tex("bloom_fx_star"))
+        n.position = CGPoint(x: CGFloat.random(in: -4...4), y: r.node.size.height * CGFloat.random(in: 0.35...0.7))
+        n.zPosition = 5
+        n.setScale(0.1)
+        r.node.addChild(n)
+        n.run(.sequence([.scale(to: 1.6, duration: 0.12),
+                         .repeatForever(.group([.sequence([.scale(to: 2.1, duration: 0.25), .scale(to: 1.5, duration: 0.25)]),
+                                                .rotate(byAngle: 1.2, duration: 0.5)]))]))
+        weakSpot = (r, n, now + 1.6)
+        Sfx.playThrottled(.sparkle, gap: 0.3, volume: 0.5)
+    }
+
+    private func clearWeakSpot() {
+        guard let w = weakSpot else { return }
+        w.node.removeAllActions()
+        w.node.run(.sequence([.group([.scale(to: 0.1, duration: 0.1), .fadeOut(withDuration: 0.1)]), .removeFromParent()]))
+        weakSpot = nil
+    }
+
+    private func tapWeakSpot(_ p: CGPoint) -> Bool {
+        guard let w = weakSpot, res[w.r.cell] === w.r, w.node.parent != nil else { return false }
+        let at = w.r.node.convert(w.node.position, to: world)
+        guard hypot(at.x - p.x, at.y - p.y) < 16, hypot(at.x - heroPos.x, at.y - heroPos.y) < 48 else { return false }
+        let r = w.r
+        clearWeakSpot()
+        let base = game.damage + (r.kind.isTree ? game.axeBonus : 0)
+        critFX(r)
+        floatText(tr("Точно!"), at: CGPoint(x: at.x, y: at.y + 10), color: UIColor(red: 1, green: 0.9, blue: 0.4, alpha: 1), size: 8)
+        for _ in 0..<10 { spark(at: at, spread: 18, gold: false) }
+        shake(2.6)
+        buzz(heavy, 0.8)
+        Sfx.play(.skill, volume: 0.7)
+        game.bump("weak")
+        applyHit(r, dmg: base * 4 + 2, mult: game.registerHit(now: now), dir: facing)
+        return true
+    }
+
+    /// A felled tree crashes into the next tree in its way.
+    private func toppleInto(from c: Cell, dir: CGFloat) {
+        let step = dir > 0 ? 1 : -1
+        for dy in [0, 1, -1] {
+            let nc = Cell(x: c.x + step, y: c.y + dy)
+            guard let n = res[nc], n.kind.isTree else { continue }
+            floatText(tr("Бах!"), at: CGPoint(x: n.node.position.x, y: n.node.position.y + 22), size: 7)
+            game.bump("topple")
+            applyHit(n, dmg: max(1, n.hp / 2 + 1), mult: 1, dir: dir)
+            return
+        }
+    }
+
+    // dash: a quick flick of the stick
+    private var dashLeft: TimeInterval = 0
+    private var dashDir = CGVector.zero
+    private var dashReady: TimeInterval = 0
+    private var dashGhost: TimeInterval = 0
+
+    private func dash(_ d: CGVector) {
+        guard now >= dashReady, !fainted, fishing == nil, !swinging, !digging, freeze <= 0 else { return }
+        dashDir = d
+        dashLeft = 0.2
+        dashReady = now + 0.75
+        if abs(d.dx) > 0.2 { facing = d.dx > 0 ? 1 : -1 }
+        puff(at: heroPos, n: 5)
+        Sfx.play(.speedup, volume: 0.35)
+        buzz(light, 0.5)
+        game.bump("dash")
+    }
+
+    private func dashTrail(_ dt: TimeInterval) {
+        dashGhost -= dt
+        guard dashGhost <= 0 else { return }
+        dashGhost = 0.035
+        let g = SKSpriteNode(texture: heroSprite.texture)
+        g.anchorPoint = heroSprite.anchorPoint
+        g.xScale = facing
+        g.position = CGPoint(x: hero.position.x, y: hero.position.y + heroSprite.position.y)
+        g.zPosition = hero.zPosition - 0.2
+        g.alpha = 0.45
+        g.color = UIColor(red: 1, green: 0.85, blue: 0.95, alpha: 1)
+        g.colorBlendFactor = 0.6
+        world.addChild(g)
+        g.run(.sequence([.fadeOut(withDuration: 0.18), .removeFromParent()]))
+    }
+
+    // the dust-strider: after a moment of running the hero hops on and rides faster
+    private let mountNode = SKSpriteNode()
+    private var riding = false
+    private var runFor: TimeInterval = 0
+    private var stillFor: TimeInterval = 0
+    static let mountLevel = 7
+
+    private func updateRide(_ dt: TimeInterval, moving: Bool) {
+        let canRide = game.level >= Self.mountLevel && dungeon == nil && !chActive && fishing == nil && !fainted
+        if moving { runFor += dt; stillFor = 0 } else { stillFor += dt; runFor = 0 }
+        if !riding, canRide, runFor > 0.9 { mount(true) }
+        else if riding, !canRide || swinging || digging || stillFor > 0.45 { mount(false) }
+        if riding {
+            mountNode.xScale = facing
+            if !moving { mountNode.texture = tex("bloom_mount_idle") }
+        }
+    }
+
+    private func mount(_ on: Bool) {
+        riding = on
+        if mountNode.parent == nil {
+            mountNode.texture = tex("bloom_mount_idle")
+            mountNode.size = mountNode.texture!.size()
+            mountNode.anchorPoint = CGPoint(x: 0.5, y: 2 / 18)
+            mountNode.zPosition = -0.5
+            mountNode.position = CGPoint(x: -1, y: 0)
+            hero.addChild(mountNode)
+        }
+        mountNode.removeAllActions()
+        heroSprite.removeAction(forKey: "ride")
+        if on {
+            mountNode.isHidden = false
+            mountNode.alpha = 1
+            mountNode.setScale(1)
+            mountNode.xScale = facing
+            heroSprite.run(.sequence([.moveTo(y: 13, duration: 0.08), .moveTo(y: 9, duration: 0.08)]), withKey: "ride")
+            heroShadow.run(.scaleX(to: 1.6, y: 1.2, duration: 0.1))
+            puff(at: heroPos, n: 6)
+            Sfx.playThrottled(.plop, gap: 0.5, volume: 0.5)
+            if game.stat("ride") == 0 { game.showToast(BloomToast(title: tr("Пылеход"), subtitle: tr("Беги, и он сам подхватит. Встань, и ты спрыгнешь"))) }
+            game.bump("ride")
+        } else {
+            mountNode.isHidden = true
+            heroSprite.run(.sequence([.moveTo(y: 3, duration: 0.06), .moveTo(y: 0, duration: 0.06)]), withKey: "ride")
+            heroShadow.run(.scale(to: 1, duration: 0.1))
+        }
+    }
+
+    // the thief: a masked mole with a sack runs off; catch it before it digs away
+    private final class Thief {
+        let node: SKSpriteNode
+        var pos: CGPoint
+        var dir = CGVector(dx: 1, dy: 0)
+        var left: TimeInterval = 24
+        var restIn: TimeInterval = 3.5
+        var rest: TimeInterval = 0
+        var clock: TimeInterval = 0
+        init(node: SKSpriteNode, pos: CGPoint) { self.node = node; self.pos = pos }
+    }
+    private var thief: Thief?
+
+    private func spawnThief() {
+        guard let c = cellsNearHero(80, minDist: 36).dropFirst(3).first?.0 else { coinRain(); return }
+        let p = basePoint(c)
+        let n = SKSpriteNode(texture: tex("bloom_thief_0"))
+        n.anchorPoint = CGPoint(x: 0.5, y: 2 / 16)
+        n.position = p
+        n.setScale(0.1)
+        world.addChild(n)
+        n.run(.scale(to: 1, duration: 0.2))
+        puff(at: p, n: 6)
+        thief = Thief(node: n, pos: p)
+        game.showToast(BloomToast(title: tr("Воришка!"), subtitle: tr("Догони его, пока не закопался")))
+        Sfx.play(.poof, volume: 0.6)
+    }
+
+    private func updateThief(_ dt: TimeInterval) {
+        guard let t = thief else { return }
+        t.left -= dt
+        t.clock += dt
+        let dx = t.pos.x - heroPos.x, dy = t.pos.y - heroPos.y
+        let d = hypot(dx, dy)
+        if d < 9 { catchThief(t); return }
+        if t.left <= 0 || dungeon != nil {
+            // digs away
+            thief = nil
+            puff(at: t.pos, n: 8)
+            t.node.run(.sequence([.group([.scaleY(to: 0.1, duration: 0.25), .fadeOut(withDuration: 0.25)]), .removeFromParent()]))
+            if dungeon == nil { floatText(tr("Сбежал!"), at: CGPoint(x: t.pos.x, y: t.pos.y + 16), size: 6) }
+            return
+        }
+        // runs a few seconds, then catches its breath
+        var speed: CGFloat = 0
+        if t.rest > 0 {
+            t.rest -= dt
+            if t.rest <= 0 { t.restIn = Double.random(in: 2.5...4) }
+        } else {
+            t.restIn -= dt
+            if t.restIn <= 0 { t.rest = 0.9 }
+            speed = d < 70 ? 46 : 18
+            // away from the hero, with a little zig-zag
+            let away = CGVector(dx: dx / max(0.1, d), dy: dy / max(0.1, d))
+            let wob = sin(CGFloat(t.clock) * 3) * 0.5
+            let want = CGVector(dx: away.dx - away.dy * wob, dy: away.dy + away.dx * wob)
+            t.dir = CGVector(dx: t.dir.dx + (want.dx - t.dir.dx) * min(1, CGFloat(dt) * 6), dy: t.dir.dy + (want.dy - t.dir.dy) * min(1, CGFloat(dt) * 6))
+        }
+        if speed > 0 {
+            let l = max(0.01, hypot(t.dir.dx, t.dir.dy))
+            // try straight, then turn left or right along the shore
+            for turn in [0.0, 0.9, -0.9, 1.6, -1.6] as [CGFloat] {
+                let cs = cos(turn), sn = sin(turn)
+                let v = CGVector(dx: (t.dir.dx * cs - t.dir.dy * sn) / l, dy: (t.dir.dx * sn + t.dir.dy * cs) / l)
+                let np = CGPoint(x: t.pos.x + v.dx * speed * CGFloat(dt), y: t.pos.y + v.dy * speed * CGFloat(dt))
+                let c = Cell(x: Int(floor(np.x / T)), y: Int(floor(np.y / T)))
+                if land.contains(c), res[c] == nil || turn == 1.6 || turn == -1.6 {
+                    t.pos = np
+                    if turn != 0 { t.dir = v }
+                    break
+                }
+            }
+            if abs(t.dir.dx) > 0.1 { t.node.xScale = t.dir.dx > 0 ? 1 : -1 }
+            t.node.texture = tex("bloom_thief_\(Int(t.clock * 10) % 2)")
+        } else {
+            t.node.texture = tex("bloom_thief_0")
+        }
+        t.node.position = t.pos
+        t.node.zPosition = 500 - t.pos.y
+    }
+
+    private func catchThief(_ t: Thief) {
+        thief = nil
+        t.node.texture = tex("bloom_thief_dizzy")
+        t.node.run(.sequence([.wait(forDuration: 0.9), .group([.scaleY(to: 0.1, duration: 0.25), .fadeOut(withDuration: 0.25)]), .removeFromParent()]))
+        let p = CGPoint(x: t.pos.x, y: t.pos.y + 4)
+        emit(nil, game.thiefCoins, from: p, maxPieces: 8, spread: 22)
+        // a handful of the island's goods spill from the sack too
+        let id = cellIsland[Cell(x: Int(floor(t.pos.x / T)), y: Int(floor(t.pos.y / T)))] ?? 0
+        if let k = game.island(id).spawn.keys.compactMap({ GatherKind(rawValue: $0) }).randomElement() {
+            for (it, n) in game.roll(k, mult: 3) { emit(it, n * 2, from: p, maxPieces: 3, spread: 18) }
+        }
+        floatText(tr("Попался!"), at: CGPoint(x: p.x, y: p.y + 18), color: UIColor(red: 1, green: 0.9, blue: 0.4, alpha: 1), size: 8)
+        shake(2.4)
+        hitStop(0.05)
+        buzz(heavy, 0.8)
+        Sfx.play(.victory, volume: 0.6)
+        game.bump("thief")
+        Analytics.shared.track("bloom_thief", ["level": game.level])
+    }
+
+    // the wandering merchant: stays a minute and a half with three deals
+    private var merchant: (node: SKSpriteNode, until: TimeInterval)?
+
+    private func spawnMerchant() {
+        guard let c = cellsNearHero(60, minDist: 22).first(where: { res[$0.0] == nil })?.0 else { coinRain(); return }
+        let p = basePoint(c)
+        let n = SKSpriteNode(texture: tex("bloom_merchant_0"))
+        n.anchorPoint = CGPoint(x: 0.5, y: 2 / 32)
+        n.position = p
+        n.zPosition = 500 - p.y
+        n.alpha = 0
+        world.addChild(n)
+        n.run(.fadeIn(withDuration: 0.4))
+        n.run(.repeatForever(.animate(with: [tex("bloom_merchant_0"), tex("bloom_merchant_1")], timePerFrame: 0.5)), withKey: "idle")
+        puff(at: p, n: 6)
+        merchant = (n, now + 90)
+        game.makeMerchantDeals()
+        game.showToast(BloomToast(title: tr("Бродячий торговец"), subtitle: tr("Заглянул на полторы минуты. Подойди к нему")))
+        Sfx.play(.gift, volume: 0.6)
+    }
+
+    private func updateMerchant() {
+        guard let m = merchant, now > m.until || dungeon != nil else { return }
+        merchant = nil
+        if game.panel == .merchant { game.panel = nil }
+        game.merchantDeals = []
+        m.node.removeAllActions()
+        m.node.run(.sequence([.fadeOut(withDuration: 0.5), .removeFromParent()]))
+        puff(at: m.node.position, n: 5)
+    }
+
+    private func updatePlay(_ dt: TimeInterval) {
+        if let w = weakSpot, now > w.until || res[w.r.cell] !== w.r { clearWeakSpot() }
+        updateThief(dt)
+        updateMerchant()
+        if game.level >= 4, !game.ownsPet("hog"), game.toast == nil { game.grantStarterPet() }
+        // one hint about the dash, early on
+        if game.level >= 2, game.stat("dashtip") == 0, game.panel == nil, game.toast == nil {
+            game.bump("dashtip")
+            game.showToast(BloomToast(title: tr("Рывок"), subtitle: tr("Резко смахни пальцем, и герой рванёт в ту сторону")))
+        }
+    }
+
 }
 
 private extension CGPoint {

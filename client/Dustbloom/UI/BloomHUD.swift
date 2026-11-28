@@ -405,6 +405,14 @@ struct BloomHUD: View {
                 }
             }
             .buttonStyle(BloomButtonStyle(color: BUI.panelHi, edge: BUI.ink))
+        case .merchant:
+            Button { game.panel = .merchant; Sfx.play(.select) } label: {
+                HStack(spacing: 6) {
+                    PixelIcon(name: "bloom_merchant_0", size: 28)
+                    OutlinedText(text: tr("Торговец"), size: 14)
+                }
+            }
+            .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))
         case .waystone(let id):
             Button { game.panel = .teleport(id); Sfx.play(.select) } label: {
                 HStack(spacing: 6) {
@@ -528,6 +536,7 @@ struct PanelHost: View {
         case .challenge: return tr("Испытание дня")
         case .mastery: return tr("Мастерство")
         case .friends: return tr("Соседи")
+        case .merchant: return tr("Бродячий торговец")
         }
     }
 
@@ -558,6 +567,7 @@ struct PanelHost: View {
         case .challenge: ChallengeView()
         case .mastery: MasteryView()
         case .friends: FriendsView()
+        case .merchant: MerchantView()
         }
     }
 }
@@ -2270,5 +2280,40 @@ struct FriendsView: View {
         .frame(maxWidth: .infinity)
         .frame(height: 32)
         .background(RoundedRectangle(cornerRadius: 10).fill(BUI.ink.opacity(0.4)))
+    }
+}
+
+struct MerchantView: View {
+    @EnvironmentObject private var game: BloomGame
+    var body: some View {
+        OutlinedText(text: tr("Заглянул ненадолго. Каждая сделка один раз"), size: 12, color: BUI.muted, fixed: false, lines: 2)
+        if game.merchantDeals.isEmpty {
+            OutlinedText(text: tr("Торговец ушёл"), size: 14, color: BUI.muted).padding(.vertical, 20)
+        }
+        ForEach(game.merchantDeals) { d in
+            let taken = game.merchantTaken.contains(d.id)
+            Card {
+                HStack(spacing: 10) {
+                    PixelIcon(name: d.item.sprite, size: 36).frame(width: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        OutlinedText(text: d.kind == .buys ? tr("Купит") : tr("Продаст"), size: 11, color: BUI.muted)
+                        OutlinedText(text: "\(d.item.title) ×\(d.n)", size: 14, fixed: false, lines: 2, align: .leading)
+                    }
+                    Spacer(minLength: 0)
+                    Button { game.take(d) } label: {
+                        HStack(spacing: 3) {
+                            if taken {
+                                OutlinedText(text: tr("Готово"), size: 13)
+                            } else {
+                                OutlinedText(text: (d.kind == .buys ? "+" : "") + d.coins.short, size: 13)
+                                PixelIcon(name: "bloom_item_coin", size: 16)
+                            }
+                        }
+                        .frame(minWidth: 76)
+                    }
+                    .buttonStyle(BloomButtonStyle(enabled: game.canTake(d)))
+                }
+            }
+        }
     }
 }

@@ -250,6 +250,7 @@ enum BloomPanel: Equatable {
     case challenge
     case mastery
     case friends
+    case merchant
 }
 
 struct BloomToast: Identifiable, Equatable {
@@ -302,7 +303,11 @@ final class BloomGame: ObservableObject {
         case islander(String)
         case hut(Int)
         case waystone(Int)
+        case merchant
     }
+    /// The wandering merchant's deals while he is around (BloomPlay.swift).
+    @Published var merchantDeals: [MerchantDeal] = []
+    @Published var merchantTaken: Set<Int> = []
 
     /// Scene callbacks.
     var onIslandBought: ((Int) -> Void)?
