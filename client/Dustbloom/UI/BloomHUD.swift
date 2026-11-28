@@ -63,6 +63,16 @@ struct BloomView: View {
                     : BuildKind(rawValue: name).map { BloomPanel.building($0) }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { game.panel = p ?? more }
             }
+            // -bloomLevelGift 13 / -bloomAskNotify / -bloomStreak 7: show those cards and the flame now (debug)
+            let dflt = UserDefaults.standard
+            if dflt.integer(forKey: "bloomLevelGift") > 0 {
+                let l = dflt.integer(forKey: "bloomLevelGift")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { game.levelGift = l }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-bloomAskNotify") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { game.askNotify = true }
+            }
+            if dflt.integer(forKey: "bloomStreak") > 0 { game.s.streak = dflt.integer(forKey: "bloomStreak") }
             // -bloomOffer brave: show that moment offer's button now (debug)
             if let o = UserDefaults.standard.string(forKey: "bloomOffer") {
                 game.s.offers[o] = Date()
@@ -163,6 +173,7 @@ struct BloomButtonStyle: ButtonStyle {
 
 struct BloomHUD: View {
     @EnvironmentObject private var game: BloomGame
+    @State private var shownCoins: Int?
 
     var body: some View {
         ZStack {
@@ -304,10 +315,20 @@ struct BloomHUD: View {
             VStack(alignment: .trailing, spacing: 6) {
                 HStack(spacing: 6) {
                     PixelIcon(name: "bloom_item_coin", size: 26)
-                    OutlinedText(text: game.coins.short, size: 18)
-                        .contentTransition(.numericText(value: Double(game.coins)))
-                        .animation(.snappy(duration: 0.35), value: game.coins)
+                    // rolls for a real windfall (a reward, a chest, a sale); the trickle of coins while chopping
+                    // updates at once: rolling digits on every pickup re-rasterised the outlined text each frame
+                    // (~70 frames over 25 ms a minute on the 17e)
+                    let shown = shownCoins ?? game.coins
+                    OutlinedText(text: shown.short, size: 18)
+                        .contentTransition(.numericText(value: Double(shown)))
                         .frame(minWidth: 64, alignment: .trailing)
+                        .onChange(of: game.coins) { old, new in
+                            if abs(new - old) >= max(50, old / 20) {
+                                withAnimation(.snappy(duration: 0.35)) { shownCoins = new }
+                            } else {
+                                shownCoins = new
+                            }
+                        }
                 }
                 .padding(.horizontal, 12)
                 .frame(width: 124, height: 36)
@@ -894,7 +915,12 @@ struct GoalCard: View {
                 .scaleEffect(done && pulse ? 1.06 : 1)
             }
             .buttonStyle(.plain)
-            .onAppear { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { pulse = true } }
+            // pulse only while there is a reward to claim: a forever animation redraws the HUD each frame
+            .onAppear { if done { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { pulse = true } } }
+            .onChange(of: done) { _, d in
+                if d { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { pulse = true } }
+                else { withAnimation(.default) { pulse = false } }
+            }
         }
     }
 }
@@ -1659,8 +1685,11 @@ struct OfferButton: View {
                     ZStack(alignment: .bottom) {
                         ZStack {
                             Circle().fill(BUI.ink.opacity(0.88)).frame(width: 50, height: 50)
+                            // an animated shadow blur re-rendered the whole HUD every frame (49 frames >25 ms a minute
+                            // on the 17e); a fading outer ring gives the same glow for the cost of an opacity change
+                            Circle().stroke(BUI.gold.opacity(0.45), lineWidth: 5).frame(width: 54, height: 54)
+                                .opacity(glow ? 1 : 0)
                             Circle().stroke(BUI.gold, lineWidth: 2.5).frame(width: 46, height: 46)
-                                .shadow(color: BUI.gold.opacity(glow ? 0.9 : 0.2), radius: glow ? 8 : 2)
                             PixelIcon(name: a.offer.icon, size: 30)
                         }
                         OutlinedText(text: left >= 3600 ? tr("%@ ч", left / 3600) : tr("%@ мин", max(1, left / 60)), size: 10.5)
