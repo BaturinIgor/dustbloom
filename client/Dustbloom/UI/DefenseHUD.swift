@@ -68,7 +68,9 @@ struct OutlinedText: View {
             // a long line shrinks a little instead of pushing cards and panels out of shape
             base.minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
         } else {
-            base.minimumScaleFactor(0.5)
+            // with room for more than one line, wrap first and shrink only a little: a two-word label
+            // ("Złota Godzina") squeezed onto one line at half size was unreadable on small phones
+            base.minimumScaleFactor(lines > 1 ? 0.85 : 0.5)
         }
     }
 }
