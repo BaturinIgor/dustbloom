@@ -15,9 +15,9 @@ LEADERBOARDS = ["bloom.lb.level", "bloom.lb.gathered", "bloom.lb.springs", "bloo
 # recurring boards (Game Center resets them itself, no server): daily challenge best, weekly league points
 RECURRING = {
     "bloom.lb.daily": {"submissionType": "BEST_SCORE", "recurrenceStartDate": "2026-12-01T00:00:00Z",
-                       "recurrenceDuration": "P1DT0H0M0S", "recurrenceRule": "FREQ=DAILY;INTERVAL=1"},
+                       "recurrenceDuration": "P1D", "recurrenceRule": "FREQ=DAILY;INTERVAL=1"},
     "bloom.lb.weekly": {"submissionType": "MOST_RECENT_SCORE", "recurrenceStartDate": "2026-11-30T00:00:00Z",
-                        "recurrenceDuration": "P7DT0H0M0S", "recurrenceRule": "FREQ=WEEKLY;INTERVAL=1"},
+                        "recurrenceDuration": "P7D", "recurrenceRule": "FREQ=WEEKLY;INTERVAL=1"},
 }
 
 # id -> (points, sprite for the badge). Order and ids follow BloomAchievements.all.
@@ -89,10 +89,29 @@ def main():
     for vid in LEADERBOARDS:
         if vid in have_lb:
             print("leaderboard exists", vid); continue
-        lid = c.req("POST", "/v1/gameCenterLeaderboards", {"data": {"type": "gameCenterLeaderboards", "attributes": {
-            "referenceName": vid.split(".")[-1].title(), "vendorIdentifier": vid, "defaultFormatter": "INTEGER",
-            "submissionType": "BEST_SCORE", "scoreSortType": "DESC", **RECURRING.get(vid, {})},
-            "relationships": {"gameCenterDetail": {"data": {"type": "gameCenterDetails", "id": gid}}}}})["data"]["id"]
+        rec = dict(RECURRING.get(vid, {}))
+        # Apple's docs don't pin the duration format; try the spellings in turn
+        durs = [rec.pop("recurrenceDuration")] + ["PT24H" if "DAILY" in rec["recurrenceRule"] else "PT168H",
+                                                   "P1DT0H" if "DAILY" in rec["recurrenceRule"] else "P7DT0H",
+                                                   "PT86400S" if "DAILY" in rec["recurrenceRule"] else "PT604800S"] if rec else [None]
+        lid = None
+        for dur in durs:
+            attrs = {"referenceName": vid.split(".")[-1].title(), "vendorIdentifier": vid, "defaultFormatter": "INTEGER",
+                     "submissionType": "BEST_SCORE", "scoreSortType": "DESC", **rec}
+            if dur:
+                attrs["recurrenceDuration"] = dur
+            try:
+                lid = c.req("POST", "/v1/gameCenterLeaderboards", {"data": {"type": "gameCenterLeaderboards", "attributes": attrs,
+                    "relationships": {"gameCenterDetail": {"data": {"type": "gameCenterDetails", "id": gid}}}}})["data"]["id"]
+                print("duration ok:", dur)
+                break
+            except SystemExit as e:
+                if dur and "recurrenceDuration" in str(e) or dur != durs[-1]:
+                    print("duration rejected:", dur)
+                    continue
+                raise
+        if lid is None:
+            raise SystemExit("no accepted recurrenceDuration for " + vid)
         for locale, name in LB_L[vid]:
             c.req("POST", "/v1/gameCenterLeaderboardLocalizations", {"data": {"type": "gameCenterLeaderboardLocalizations",
                   "attributes": {"locale": locale, "name": name},
