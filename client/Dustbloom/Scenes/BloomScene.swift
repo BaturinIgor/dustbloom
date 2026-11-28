@@ -1011,8 +1011,8 @@ final class BloomScene: SKScene {
     private func updateBiome(_ dt: TimeInterval) {
         let id = cellIsland[Cell(x: Int(floor(heroPos.x / T)), y: Int(floor(heroPos.y / T)))] ?? biomeIsland
         if id != biomeIsland {
+            musicDwell = biomeIsland == -2 ? 9 : 0   // first island after launch: start at once
             biomeIsland = id
-            musicDwell = 0
         }
         // the tune changes only after a moment on the new island, so running along a border never flips it back and forth
         if musicDwell >= 0 {
