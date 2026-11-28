@@ -72,3 +72,18 @@ extension BloomGame {
     /// Coins in the thief's sack: grows with the level and the islands, so it always matters a little.
     var thiefCoins: Int { 12 + level * 4 + owned.count * 8 }
 }
+
+extension BItem {
+    private static let world = BloomWorld.load()
+    /// Where it comes from, for the backpack: the workshop that makes it, or what drops it.
+    var origin: String {
+        if let r = BloomBalance.shared.recipes[rawValue], let b = BuildKind(rawValue: r.at) {
+            return tr("Делается: %@", b.title)
+        }
+        let from = GatherKind.allCases.filter { k in k.drops.contains { $0.item == self } }
+        if self == .flower { return tr("Растут на цветущих островах, просто пробеги по ним") }
+        guard !from.isEmpty else { return tr("Награды, сундуки и события") }
+        let isl = Self.world.islands.filter { i in from.contains { i.spawn[$0.rawValue] != nil } }.map { tr($0.name) }
+        return isl.isEmpty ? tr("Награды, сундуки и события") : tr("Добывается: %@", isl.prefix(3).joined(separator: ", "))
+    }
+}

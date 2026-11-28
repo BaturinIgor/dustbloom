@@ -147,7 +147,17 @@ struct PixelIcon: View {
     let name: String
     var size: CGFloat = 24
     var body: some View {
-        Image(name).interpolation(.none).resizable().scaledToFit().frame(width: size, height: size)
+        Image(Self.resolve(name)).interpolation(.none).resizable().scaledToFit().frame(width: size, height: size)
+    }
+    /// Items have large interface icons (bloom_icon_*, 24 px) next to the small world drops (bloom_item_*, 12 px).
+    private static var cache: [String: String] = [:]
+    static func resolve(_ name: String) -> String {
+        guard name.hasPrefix("bloom_item_") else { return name }
+        if let c = cache[name] { return c }
+        let big = "bloom_icon_" + name.dropFirst("bloom_item_".count)
+        let r = UIImage(named: big) != nil ? big : name
+        cache[name] = r
+        return r
     }
 }
 
@@ -894,6 +904,7 @@ struct BuyView: View {
 
 struct InventoryGrid: View {
     @EnvironmentObject private var game: BloomGame
+    @State private var picked: BItem?
     var body: some View {
         let cols = Array(repeating: GridItem(.fixed(70), spacing: 8), count: 4)
         // only what the player has: twenty greyed "0" tiles were noise
@@ -901,14 +912,33 @@ struct InventoryGrid: View {
         if have.isEmpty {
             OutlinedText(text: tr("Рюкзак пуст"), size: 14, color: BUI.muted).padding(.vertical, 24)
         }
+        // tap a tile: its name and where it comes from
+        if let i = picked, game.count(i) > 0 {
+            Card {
+                HStack(spacing: 10) {
+                    PixelIcon(name: i.sprite, size: 40).frame(width: 46)
+                    VStack(alignment: .leading, spacing: 2) {
+                        OutlinedText(text: i.title, size: 15, fixed: false, lines: 1, align: .leading)
+                        OutlinedText(text: i.origin, size: 11, color: BUI.muted, fixed: false, lines: 2, align: .leading)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        } else if !have.isEmpty {
+            OutlinedText(text: tr("Нажми на предмет, чтобы узнать, что это"), size: 11, color: BUI.muted, fixed: false, lines: 2)
+        }
         LazyVGrid(columns: cols, spacing: 8) {
             ForEach(have) { i in
-                VStack(spacing: 2) {
-                    PixelIcon(name: i.sprite, size: 32)
-                    OutlinedText(text: "\(game.count(i))", size: 12)
+                Button { picked = picked == i ? nil : i; Sfx.play(.tap) } label: {
+                    VStack(spacing: 2) {
+                        PixelIcon(name: i.sprite, size: 36)
+                        OutlinedText(text: "\(game.count(i))", size: 12)
+                    }
+                    .frame(width: 70, height: 64)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(BUI.panelHi))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(BUI.gold, lineWidth: picked == i ? 2.5 : 0))
                 }
-                .frame(width: 70, height: 64)
-                .background(RoundedRectangle(cornerRadius: 12).fill(BUI.panelHi))
+                .buttonStyle(.plain)
             }
         }
     }
