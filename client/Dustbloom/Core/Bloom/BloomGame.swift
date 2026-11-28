@@ -135,6 +135,9 @@ struct BloomSave: Codable {
     var streak = 0
     var streakDay: String?
     var bestStreak = 0
+    // coin sacks bought today (BloomGame.coinSacksLeft)
+    var sackDay = 0
+    var sacksToday = 0
 
     init() {}
 
@@ -219,6 +222,8 @@ struct BloomSave: Codable {
         streak = try c.decodeIfPresent(Int.self, forKey: .streak) ?? 0
         streakDay = try c.decodeIfPresent(String.self, forKey: .streakDay)
         bestStreak = try c.decodeIfPresent(Int.self, forKey: .bestStreak) ?? 0
+        sackDay = try c.decodeIfPresent(Int.self, forKey: .sackDay) ?? 0
+        sacksToday = try c.decodeIfPresent(Int.self, forKey: .sacksToday) ?? 0
     }
 }
 
@@ -658,10 +663,25 @@ final class BloomGame: ObservableObject {
 
     func island(_ id: Int) -> BloomWorld.Island { world.islands[id] }
 
+    /// Level the island needs.
+    func islandLevel(_ id: Int) -> Int {
+        let l = BloomBalance.shared.islandLevels
+        return id < l.count ? l[id] : 1
+    }
+    /// Bridge materials the island needs.
+    func islandCost(_ id: Int) -> Cost {
+        let c = BloomBalance.shared.islandCosts
+        return id < c.count ? c[id] : []
+    }
+    func canBuyIsland(_ id: Int) -> Bool {
+        !owned.contains(id) && s.level >= islandLevel(id) && s.coins >= islandPrice(id) && has(islandCost(id))
+    }
+
     func buy(_ id: Int) {
         let isl = island(id)
-        guard !owned.contains(id), s.coins >= islandPrice(id) else { Sfx.play(.error); return }
+        guard canBuyIsland(id) else { Sfx.play(.error); return }
         s.coins -= islandPrice(id)
+        pay(islandCost(id))
         s.owned.append(id)
         Analytics.shared.track("bloom_island", ["id": id, "level": s.level, "minutes": playMinutes])
         // ask for a rating at a happy moment, never after a loss: right after the 3rd island blooms
@@ -937,9 +957,19 @@ final class BloomGame: ObservableObject {
         save()
     }
 
+    /// Coin sacks left today (UTC day).
+    var coinSacksLeft: Int {
+        let today = Int(Date().timeIntervalSince1970 / 86400)
+        return s.sackDay == today ? max(0, BloomBalance.shared.coinSacksPerDay - s.sacksToday) : BloomBalance.shared.coinSacksPerDay
+    }
+
     func buyCoinSack() {
         let n = coinSack
+        guard coinSacksLeft > 0 else { Sfx.play(.error); return }
         guard spend(BloomGame.coinSackGems) else { return }
+        let today = Int(Date().timeIntervalSince1970 / 86400)
+        if s.sackDay != today { s.sackDay = today; s.sacksToday = 0 }
+        s.sacksToday += 1
         s.coins += n
         Sfx.play(.coin)
         showToast(BloomToast(title: tr("Мешок монет"), subtitle: tr("+%@ монет", n)))

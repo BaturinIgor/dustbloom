@@ -418,8 +418,12 @@ struct BloomHUD: View {
             Button { game.panel = .buy(id); Sfx.play(.select) } label: {
                 HStack(spacing: 6) {
                     OutlinedText(text: tr("Остров"), size: 14)
-                    PixelIcon(name: "bloom_item_coin", size: 20)
-                    OutlinedText(text: "\(game.islandPrice(id))", size: 14, color: game.coins >= game.islandPrice(id) ? BUI.cream : BUI.red)
+                    if game.level < game.islandLevel(id) {
+                        OutlinedText(text: tr("ур. %@", game.islandLevel(id)), size: 14, color: BUI.red)
+                    } else {
+                        PixelIcon(name: "bloom_item_coin", size: 20)
+                        OutlinedText(text: "\(game.islandPrice(id))", size: 14, color: game.canBuyIsland(id) ? BUI.cream : BUI.red)
+                    }
                 }
             }
             .buttonStyle(BloomButtonStyle(color: BUI.green, edge: BUI.greenEdge))
@@ -842,6 +846,21 @@ struct BuyView: View {
                     .font(DText.font(11)).foregroundStyle(BUI.cream.opacity(0.75))
             }
         }
+        // what the bridge needs: level (cannot be bought), materials from the islands before, coins
+        let lvl = game.islandLevel(id)
+        let mats = game.islandCost(id)
+        if lvl > 1 || !mats.isEmpty {
+            Card {
+                VStack(spacing: 8) {
+                    OutlinedText(text: tr("Чтобы починить мост:"), size: 13)
+                    if lvl > 1 {
+                        OutlinedText(text: tr("Уровень %@", lvl), size: 13, color: game.level >= lvl ? BUI.green : BUI.red)
+                    }
+                    if !mats.isEmpty { CostRow(cost: mats) }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
         Button { game.buy(id) } label: {
             HStack(spacing: 6) {
                 OutlinedText(text: tr("Купить за"), size: 16)
@@ -850,8 +869,12 @@ struct BuyView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(BloomButtonStyle(enabled: game.coins >= game.islandPrice(id)))
-        if game.coins < game.islandPrice(id) {
+        .buttonStyle(BloomButtonStyle(enabled: game.canBuyIsland(id)))
+        if game.level < lvl {
+            OutlinedText(text: tr("Нужен уровень %@. Собирай, крафти и выполняй цели", lvl), size: 11, color: BUI.red, fixed: false, lines: 2)
+        } else if !game.has(mats) {
+            OutlinedText(text: tr("Не хватает материалов для моста"), size: 11, color: BUI.red, fixed: false, lines: 2)
+        } else if game.coins < game.islandPrice(id) {
             OutlinedText(text: tr("Не хватает %@. Продай ресурсы на рынке", (game.islandPrice(id) - game.coins).short), size: 11, color: BUI.red, fixed: false, lines: 2)
         }
     }

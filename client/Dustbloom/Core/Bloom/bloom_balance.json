@@ -410,6 +410,174 @@
   600000,
   800000
  ],
+ "islandLevels": [
+  1,
+  1,
+  4,
+  7,
+  9,
+  13,
+  17,
+  22,
+  27,
+  31,
+  35,
+  40,
+  44,
+  47,
+  50,
+  53
+ ],
+ "islandCosts": [
+  [],
+  [
+   [
+    "wood",
+    20
+   ]
+  ],
+  [
+   [
+    "wood",
+    40
+   ],
+   [
+    "stone",
+    20
+   ]
+  ],
+  [
+   [
+    "iron_ore",
+    20
+   ],
+   [
+    "brick",
+    10
+   ]
+  ],
+  [
+   [
+    "cotton",
+    30
+   ],
+   [
+    "cloth",
+    6
+   ]
+  ],
+  [
+   [
+    "gold_ore",
+    20
+   ],
+   [
+    "iron_bar",
+    12
+   ]
+  ],
+  [
+   [
+    "crystal",
+    6
+   ],
+   [
+    "gold_bar",
+    8
+   ]
+  ],
+  [
+   [
+    "sand",
+    30
+   ],
+   [
+    "glass",
+    6
+   ]
+  ],
+  [
+   [
+    "fish",
+    15
+   ],
+   [
+    "plank",
+    12
+   ]
+  ],
+  [
+   [
+    "mushroom",
+    20
+   ],
+   [
+    "rope",
+    8
+   ]
+  ],
+  [
+   [
+    "honey",
+    15
+   ],
+   [
+    "jam",
+    5
+   ]
+  ],
+  [
+   [
+    "obsidian",
+    15
+   ],
+   [
+    "crystal",
+    10
+   ]
+  ],
+  [
+   [
+    "stardust",
+    10
+   ],
+   [
+    "lantern",
+    3
+   ]
+  ],
+  [
+   [
+    "ice",
+    25
+   ],
+   [
+    "iron_bar",
+    20
+   ]
+  ],
+  [
+   [
+    "coral",
+    20
+   ],
+   [
+    "pearl",
+    4
+   ]
+  ],
+  [
+   [
+    "old_coin",
+    10
+   ],
+   [
+    "herb",
+    20
+   ]
+  ]
+ ],
+ "coinSacksPerDay": 2,
  "picks": [
   {
    "damage": 1,
@@ -791,7 +959,7 @@
      1
     ]
    ],
-   "seconds": 20
+   "seconds": 90
   },
   "lantern": {
    "at": "observatory",
@@ -809,7 +977,7 @@
      1
     ]
    ],
-   "seconds": 30
+   "seconds": 180
   },
   "plank": {
    "at": "sawmill",
@@ -857,7 +1025,7 @@
      4
     ]
    ],
-   "seconds": 20
+   "seconds": 60
   },
   "ring": {
    "at": "jeweler",
@@ -871,7 +1039,7 @@
      1
     ]
    ],
-   "seconds": 24
+   "seconds": 120
   },
   "crown": {
    "at": "jeweler",
@@ -889,7 +1057,7 @@
      2
     ]
    ],
-   "seconds": 40
+   "seconds": 240
   },
   "sorbet": {
    "at": "cauldron",
@@ -907,7 +1075,7 @@
      2
     ]
    ],
-   "seconds": 25
+   "seconds": 120
   },
   "cloud_silk": {
    "at": "loom",
@@ -921,7 +1089,7 @@
      2
     ]
    ],
-   "seconds": 30
+   "seconds": 150
   },
   "necklace": {
    "at": "jeweler",
@@ -935,7 +1103,7 @@
      3
     ]
    ],
-   "seconds": 40
+   "seconds": 240
   },
   "charm": {
    "at": "altar",
@@ -957,7 +1125,7 @@
      2
     ]
    ],
-   "seconds": 60
+   "seconds": 360
   }
  },
  "helperCost": {
