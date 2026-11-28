@@ -48,9 +48,11 @@ struct DailyView: View {
                 if done { OutlinedText(text: "✓", size: 20, color: BUI.green) }
             }
             .frame(height: 30)
-            OutlinedText(text: amount, size: 10, fixed: false)
+            // two short lines rather than one squeezed to an unreadable size ("Złota Godzina", "30 + Skrzynia")
+            OutlinedText(text: amount, size: 10, fixed: false, lines: 2)
+                .frame(height: 24)
         }
-        .frame(width: 72, height: 78)
+        .frame(width: 72, height: 90)
         .background(RoundedRectangle(cornerRadius: 12).fill(isNext ? BUI.orange.opacity(0.35) : BUI.panelHi))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(isNext ? BUI.gold : BUI.ink.opacity(0.6), lineWidth: 2))
         .opacity(done ? 0.55 : 1)
@@ -301,7 +303,7 @@ struct EventView: View {
                     if locked { PixelIcon(name: "bloom_ui_lock", size: 14).offset(x: 12, y: 10) }
                 }
                 .frame(width: 30)
-                OutlinedText(text: label, size: 11, fixed: false)
+                OutlinedText(text: label, size: 11, fixed: false, lines: 2, align: .leading)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
