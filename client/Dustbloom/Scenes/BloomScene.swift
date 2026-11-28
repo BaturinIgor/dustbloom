@@ -403,7 +403,7 @@ final class BloomScene: SKScene {
             // coin + number centred on the board; a long price ("110K") shrinks instead of spilling over the edge
             let coinW = coin.size.width, lw = l.calculateAccumulatedFrame().width
             let room = sp.size.width - 5 - coinW - 1
-            if lw > room { l.setScale(room / lw) }
+            if lw > room { l.setScale(l.xScale * room / lw) }   // the frame already includes the label's own 1/zoom scale
             let total = coinW + 1 + min(lw, room)
             coin.position.x = -total / 2 + coinW / 2
             l.position = CGPoint(x: -total / 2 + coinW + 1, y: 8.5)
@@ -1630,7 +1630,7 @@ final class BloomScene: SKScene {
         let total = amount
         let slot = CGFloat(pickupLabels.filter { $0.key != key && now - $0.value.at < 0.6 }.count)
         let n = SKNode()
-        n.position = CGPoint(x: 0, y: 30 + slot * 9)
+        n.position = CGPoint(x: 0, y: 37 + slot * 9)   // above the combo "×N" at y 26, never on it
         n.zPosition = 3000
         let ic = SKSpriteNode(texture: tex(sprite))
         ic.setScale(0.6)

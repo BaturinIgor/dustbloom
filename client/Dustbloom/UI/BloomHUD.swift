@@ -52,10 +52,11 @@ struct BloomView: View {
             if let name = UserDefaults.standard.string(forKey: "bloomPanel") {
                 let p: BloomPanel? = ["build": .build, "talents": .talents, "shop": .shop, "album": .album,
                                       "daily": .daily, "spring": .spring, "event": .event, "skins": .skins, "feedback": .feedback, "menu": .menu, "bag": .inventory, "anvil": .building(.anvil)][name] ?? (name.hasPrefix("cave:") ? .dungeon(String(name.dropFirst(5))) : name.hasPrefix("npc:") ? .islander(String(name.dropFirst(4))) : nil)
-                let more: BloomPanel? = name == "decor" ? .decor : name == "furnace" ? .building(.furnace)
+                let more: BloomPanel? = name == "decor" ? .decor
                     : name.hasPrefix("offer:") ? .offer(String(name.dropFirst(6)))
                     : name.hasPrefix("hut:") ? Int(name.dropFirst(4)).map { BloomPanel.hut($0) }
-                    : name.hasPrefix("teleport:") ? Int(name.dropFirst(9)).map { BloomPanel.teleport($0) } : nil
+                    : name.hasPrefix("teleport:") ? Int(name.dropFirst(9)).map { BloomPanel.teleport($0) }
+                    : BuildKind(rawValue: name).map { BloomPanel.building($0) }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { game.panel = p ?? more }
             }
             // -bloomOffer brave: show that moment offer's button now (debug)
