@@ -31,7 +31,11 @@ struct BloomView: View {
             BloomStore.shared.start(game: game)
             game.refreshDailies()
             game.refreshEvent(); game.refreshFair()
+            game.updateStreak()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak g = game] in if let g { BloomFriends.shared.checkInbox(g) } }
             BloomGameCenter.shared.start(game)
+            // without Game Center last week's league settles by its own points (after sign-in had its chance)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak g = game] in g?.settleOffline() }
             BloomGameCenter.shared.onSignedOut = { [weak g = game] in
                 g?.showToast(BloomToast(title: tr("Game Center"), subtitle: tr("Войди в Game Center в настройках iPhone")))
             }
@@ -52,7 +56,7 @@ struct BloomView: View {
             if let name = UserDefaults.standard.string(forKey: "bloomPanel") {
                 let p: BloomPanel? = ["build": .build, "talents": .talents, "shop": .shop, "album": .album,
                                       "daily": .daily, "spring": .spring, "event": .event, "skins": .skins, "feedback": .feedback, "menu": .menu, "bag": .inventory, "anvil": .building(.anvil)][name] ?? (name.hasPrefix("cave:") ? .dungeon(String(name.dropFirst(5))) : name.hasPrefix("npc:") ? .islander(String(name.dropFirst(4))) : nil)
-                let more: BloomPanel? = name == "decor" ? .decor
+                let more: BloomPanel? = name == "decor" ? .decor : name == "challenge" ? .challenge : name == "mastery" ? .mastery : name == "friends" ? .friends
                     : name.hasPrefix("offer:") ? .offer(String(name.dropFirst(6)))
                     : name.hasPrefix("hut:") ? Int(name.dropFirst(4)).map { BloomPanel.hut($0) }
                     : name.hasPrefix("teleport:") ? Int(name.dropFirst(9)).map { BloomPanel.teleport($0) }
@@ -82,7 +86,7 @@ struct BloomView: View {
             #endif
         }
         .onChange(of: phase) { _, p in
-            if p != .active { game.save() } else { game.refreshDailies(); game.refreshEvent(); game.refreshFair() }
+            if p != .active { game.save(); game.scheduleNotes(); BloomFriends.shared.publish(game) } else { game.refreshDailies(); game.refreshEvent(); game.refreshFair(); game.updateStreak() }
         }
     }
 }
@@ -164,6 +168,9 @@ struct BloomHUD: View {
         ZStack {
             VStack(spacing: 0) {
                 topBar
+                if game.challenge != nil {
+                    ChallengeBar().padding(.top, 8)
+                } else {
                 HStack(alignment: .top) {
                     GoalCard()
                     Spacer()
@@ -173,12 +180,16 @@ struct BloomHUD: View {
                         RoundIconButton(icon: "bloom_ui_calendar", badge: game.dailyReadyCount) { game.panel = .daily }
                         RoundIconButton(icon: "bloom_ui_event", badge: game.eventReadyCount) { game.panel = .event }
                         RoundIconButton(icon: "bloom_ui_tree", badge: game.talentPoints) { game.panel = .talents }
+                        if game.challengeUnlocked {
+                            RoundIconButton(icon: "bloom_ui_trophy", badge: 0, dot: game.challengeFree) { game.panel = .challenge }
+                        }
                         ShopButton()
                         OfferButton()
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
+                }
                 GoldenBanner()
                 Spacer()
                 if let t = game.tutorialStep, game.panel == nil { TutorialBubble(step: t) }
@@ -210,6 +221,17 @@ struct BloomHUD: View {
                     .compositingGroup()
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
             }
+            if let l = game.levelGift, game.panel == nil, game.challenge == nil, game.challengeResult == nil, !game.reviveAsk {
+                Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity)
+                LevelGiftCard(level: l).transition(.scale(scale: 0.7).combined(with: .opacity))
+            } else if game.askNotify, game.panel == nil, game.challenge == nil {
+                Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity)
+                NotifyAskCard().transition(.scale(scale: 0.85).combined(with: .opacity))
+            }
+            if let r = game.challengeResult, game.panel == nil {
+                Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity)
+                ChallengeResultCard(result: r).transition(.scale(scale: 0.85).combined(with: .opacity))
+            }
             if game.reviveAsk && game.panel == nil {
                 Color.black.opacity(0.45).ignoresSafeArea().transition(.opacity)
                 ReviveCard().transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -233,6 +255,9 @@ struct BloomHUD: View {
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.panel)
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.reviveAsk)
+        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.challengeResult)
+        .animation(.spring(response: 0.3, dampingFraction: 0.65), value: game.levelGift)
+        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: game.askNotify)
     }
 
     private var topBar: some View {
@@ -263,12 +288,25 @@ struct BloomHUD: View {
                 .padding(.leading, 50)
                 .animation(.spring(response: 0.25, dampingFraction: 0.5), value: game.hp)
             }
+            // days in a row: a little flame that grows the habit
+            if game.streak >= 2 {
+                HStack(spacing: 4) {
+                    PixelIcon(name: "bloom_ui_flame", size: 18)
+                    OutlinedText(text: tr("%@ дн.", game.streak), size: 12, color: BUI.gold)
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 24)
+                .background(Capsule().fill(BUI.ink.opacity(0.8)))
+                .padding(.leading, 50)
+            }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 6) {
                 HStack(spacing: 6) {
                     PixelIcon(name: "bloom_item_coin", size: 26)
                     OutlinedText(text: game.coins.short, size: 18)
+                        .contentTransition(.numericText(value: Double(game.coins)))
+                        .animation(.snappy(duration: 0.35), value: game.coins)
                         .frame(minWidth: 64, alignment: .trailing)
                 }
                 .padding(.horizontal, 12)
@@ -461,6 +499,9 @@ struct PanelHost: View {
         case .decor: return tr("Украшения")
         case .hut(let id): return tr("Домик: %@", tr(game.island(id).name))
         case .teleport: return tr("Путевой камень")
+        case .challenge: return tr("Испытание дня")
+        case .mastery: return tr("Мастерство")
+        case .friends: return tr("Соседи")
         }
     }
 
@@ -488,6 +529,9 @@ struct PanelHost: View {
         case .decor: DecorView()
         case .hut(let id): HutView(id: id)
         case .teleport(let from): TeleportView(from: from)
+        case .challenge: ChallengeView()
+        case .mastery: MasteryView()
+        case .friends: FriendsView()
         }
     }
 }
@@ -1332,6 +1376,8 @@ struct MenuView: View {
                 tile("bloom_ui_book", tr("Альбом находок")) { game.panel = .album }
                 tile("bloom_ui_trophy", tr("Рекорды")) { game.panel = nil; BloomGameCenter.shared.open() }
                 tile("bloom_ui_skin", tr("Облик героя")) { game.panel = .skins }
+                tile("bloom_ui_flame", tr("Мастерство")) { game.panel = .mastery }
+                tile("bloom_hut_2", tr("Соседи")) { game.panel = .friends }
                 tile("bloom_ui_mail", tr("Написать нам")) { game.panel = .feedback }
                 if game.canRebirth || game.springs > 0 {
                     tile("bloom_ui_spring", tr("Новая весна"), dot: game.canRebirth) { game.panel = .spring }
@@ -1835,5 +1881,341 @@ struct TeleportView: View {
                 .disabled(i == from)
             }
         }
+    }
+}
+
+// MARK: - daily challenge and weekly league (BloomChallenge.swift)
+
+struct ChallengeView: View {
+    @EnvironmentObject private var game: BloomGame
+    var body: some View {
+        Card {
+            VStack(spacing: 8) {
+                HStack(spacing: 12) {
+                    PixelIcon(name: "bloom_ui_trophy", size: 48)
+                        .frame(width: 60, height: 60)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(BUI.ink.opacity(0.4)))
+                    OutlinedText(text: tr("Две минуты, одна арена для всех игроков мира. Разбивай всё подряд и держи комбо!"),
+                                 size: 12, fixed: false, lines: 3, align: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                HStack(spacing: 8) {
+                    stat(tr("Лучший сегодня"), "\(game.challengeBest)")
+                    stat(tr("Место"), game.challengeRank.map { "#\($0)" } ?? "—")
+                }
+            }
+        }
+        if game.challengeFree {
+            Button { game.startChallenge(.free) } label: {
+                OutlinedText(text: tr("Начать бесплатно"), size: 16).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))
+        } else {
+            Button { game.startChallenge(.gems) } label: {
+                HStack(spacing: 6) {
+                    OutlinedText(text: tr("Ещё попытка"), size: 16)
+                    PixelIcon(name: "bloom_item_gem", size: 18)
+                    OutlinedText(text: "\(BloomChallenge.tryGems)", size: 16)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))
+            if game.challengeAdReady {
+                Button { game.startChallenge(.ad) } label: {
+                    HStack(spacing: 6) {
+                        PixelIcon(name: "bloom_ui_ad", size: 18)
+                        OutlinedText(text: tr("Попытка за рекламу"), size: 15)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(BloomButtonStyle(color: BUI.green, edge: BUI.greenEdge))
+            }
+        }
+        league
+        Button { BloomGameCenter.shared.openChallengeBoard() } label: {
+            OutlinedText(text: tr("Таблица лидеров"), size: 15).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(BloomButtonStyle(color: BUI.panelHi, edge: BUI.ink))
+        .onAppear { BloomGameCenter.shared.refreshLeague(game) }
+    }
+
+    private var league: some View {
+        let t = game.league
+        let pts = game.weekPoints
+        let next = t + 1 < BloomChallenge.leaguePoints.count ? BloomChallenge.leaguePoints[t + 1] : nil
+        return Card {
+            VStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    PixelIcon(name: BloomChallenge.leagueIcons[t], size: 40)
+                    VStack(alignment: .leading, spacing: 3) {
+                        OutlinedText(text: tr(BloomChallenge.leagues[t]), size: 15, color: BUI.gold)
+                        OutlinedText(text: tr("Очки недели: %@", pts), size: 12)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(spacing: 2) {
+                        OutlinedText(text: tr("Награда"), size: 10, color: BUI.muted)
+                        HStack(spacing: 3) {
+                            PixelIcon(name: "bloom_item_gem", size: 16)
+                            OutlinedText(text: "\(BloomChallenge.leagueGems[t])", size: 13)
+                        }
+                    }
+                    .frame(width: 64)
+                }
+                if let n = next {
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(BUI.ink).frame(height: 10)
+                        Capsule().fill(BUI.gold).frame(width: max(10, 298 * min(1, CGFloat(pts) / CGFloat(n))), height: 10)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                OutlinedText(text: tr("Лучший результат каждого дня идёт в очки недели. Лига по месту в Game Center, награда в понедельник."),
+                             size: 10.5, color: BUI.muted, fixed: false, lines: 3)
+            }
+        }
+    }
+
+    private func stat(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 2) {
+            OutlinedText(text: title, size: 10.5, color: BUI.muted, fixed: false)
+            OutlinedText(text: value, size: 18, color: BUI.gold)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 50)
+        .background(RoundedRectangle(cornerRadius: 10).fill(BUI.ink.opacity(0.4)))
+    }
+}
+
+/// Time and score at the top of the screen during a run.
+struct ChallengeBar: View {
+    @EnvironmentObject private var game: BloomGame
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+            let left = max(0, Int((game.challenge?.endsAt.timeIntervalSinceNow ?? 0).rounded(.up)))
+            HStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    OutlinedText(text: "⏱", size: 16)
+                    OutlinedText(text: String(format: "%d:%02d", left / 60, left % 60), size: 20, color: left <= 10 ? BUI.red : BUI.cream)
+                }
+                .frame(width: 110)
+                Rectangle().fill(BUI.cream.opacity(0.3)).frame(width: 2, height: 26)
+                HStack(spacing: 6) {
+                    PixelIcon(name: "bloom_ui_trophy", size: 22)
+                    OutlinedText(text: "\(game.challenge?.score ?? 0)", size: 20, color: BUI.gold)
+                }
+                .frame(width: 110)
+            }
+            .frame(height: 44)
+            .background(Capsule().fill(BUI.ink.opacity(0.88)))
+            .overlay(Capsule().stroke(BUI.gold.opacity(0.8), lineWidth: 2))
+        }
+    }
+}
+
+struct ChallengeResultCard: View {
+    @EnvironmentObject private var game: BloomGame
+    let result: ChallengeResult
+    var body: some View {
+        VStack(spacing: 12) {
+            OutlinedText(text: result.newBest ? tr("Новый рекорд дня!") : tr("Время вышло"), size: 20, color: BUI.gold)
+            OutlinedText(text: "\(result.score)", size: 44, color: BUI.cream)
+            OutlinedText(text: tr("Лучший сегодня: %@", result.best), size: 13, color: BUI.muted)
+            HStack(spacing: 14) {
+                HStack(spacing: 4) {
+                    PixelIcon(name: "bloom_item_coin", size: 20)
+                    OutlinedText(text: "+\(result.coins)", size: 16)
+                }
+                if result.gems > 0 {
+                    HStack(spacing: 4) {
+                        PixelIcon(name: "bloom_item_gem", size: 18)
+                        OutlinedText(text: "+\(result.gems)", size: 16)
+                    }
+                }
+            }
+            HStack(spacing: 10) {
+                Button { game.challengeResult = nil; game.panel = .challenge } label: {
+                    OutlinedText(text: tr("Ещё раз"), size: 15).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))
+                Button { game.challengeResult = nil } label: {
+                    OutlinedText(text: tr("Готово"), size: 15).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(BloomButtonStyle(color: BUI.green, edge: BUI.greenEdge))
+            }
+        }
+        .padding(20)
+        .frame(width: 320)
+        .background(RoundedRectangle(cornerRadius: 22).fill(BUI.panel))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(BUI.ink, lineWidth: 4))
+        .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
+    }
+}
+
+// MARK: - dopamine (BloomDopamine.swift)
+
+struct LevelGiftCard: View {
+    @EnvironmentObject private var game: BloomGame
+    let level: Int
+    @State private var shown = false
+    var body: some View {
+        let r = game.levelGiftReward(level)
+        VStack(spacing: 12) {
+            OutlinedText(text: tr("Новый уровень!"), size: 22, color: BUI.gold)
+            ZStack {
+                Circle().fill(BUI.gold.opacity(0.25)).frame(width: 120, height: 120).scaleEffect(shown ? 1.15 : 0.8)
+                Circle().fill(BUI.ink).frame(width: 84, height: 84)
+                Circle().fill(BUI.gold).frame(width: 72, height: 72)
+                Text("\(level)").font(DText.font(36)).foregroundStyle(BUI.ink)
+            }
+            .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: shown)
+            OutlinedText(text: BloomContent.levelUnlockText[level] ?? tr("Новое очко таланта"), size: 14, fixed: false, lines: 2)
+            HStack(spacing: 14) {
+                HStack(spacing: 4) {
+                    PixelIcon(name: "bloom_item_coin", size: 22)
+                    OutlinedText(text: "+\(r.coins)", size: 17)
+                }
+                HStack(spacing: 4) {
+                    PixelIcon(name: "bloom_item_gem", size: 20)
+                    OutlinedText(text: "+\(r.gems)", size: 17)
+                }
+            }
+            Button { game.claimLevelGift() } label: {
+                OutlinedText(text: tr("Забрать"), size: 17).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))
+        }
+        .padding(20)
+        .frame(width: 300)
+        .background(RoundedRectangle(cornerRadius: 22).fill(BUI.panel))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(BUI.gold, lineWidth: 3))
+        .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
+        .onAppear { shown = true }
+    }
+}
+
+/// Our own card before Apple's notification prompt, shown once after the first hut.
+struct NotifyAskCard: View {
+    @EnvironmentObject private var game: BloomGame
+    var body: some View {
+        VStack(spacing: 12) {
+            PixelIcon(name: "bloom_hut_1", size: 56)
+            OutlinedText(text: tr("Сообщить, когда домик полон?"), size: 18, color: BUI.gold, fixed: false, lines: 2)
+            OutlinedText(text: tr("Одно короткое уведомление, когда помощник всё соберёт, и напоминание об испытании дня."),
+                         size: 12, color: BUI.muted, fixed: false, lines: 3)
+            HStack(spacing: 10) {
+                Button { game.answerNotify(false) } label: {
+                    OutlinedText(text: tr("Не надо"), size: 15).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(BloomButtonStyle(color: BUI.panelHi, edge: BUI.ink))
+                Button { game.answerNotify(true) } label: {
+                    OutlinedText(text: tr("Да"), size: 15).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(BloomButtonStyle(color: BUI.green, edge: BUI.greenEdge))
+            }
+        }
+        .padding(20)
+        .frame(width: 300)
+        .background(RoundedRectangle(cornerRadius: 22).fill(BUI.panel))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(BUI.ink, lineWidth: 4))
+        .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
+    }
+}
+
+struct MasteryView: View {
+    @EnvironmentObject private var game: BloomGame
+    var body: some View {
+        OutlinedText(text: tr("Чем больше добываешь, тем щедрее добыча"), size: 12, color: BUI.muted, fixed: false, lines: 2)
+        ForEach(BloomDopamine.masteries) { m in
+            let l = game.masteryLevel(m.id)
+            let p = game.masteryProgress(m.id)
+            Card {
+                HStack(spacing: 12) {
+                    PixelIcon(name: m.icon, size: 38)
+                        .frame(width: 50, height: 50)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(BUI.ink.opacity(0.4)))
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            OutlinedText(text: tr(m.title), size: 14)
+                            Spacer(minLength: 4)
+                            OutlinedText(text: tr("Ур. %@", l), size: 13, color: BUI.gold)
+                        }
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(BUI.ink).frame(height: 10)
+                            Capsule().fill(BUI.gold).frame(width: max(10, 220 * min(1, CGFloat(p.have) / CGFloat(max(1, p.need ?? p.have)))), height: 10)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        OutlinedText(text: (p.need.map { "\(p.have) / \($0)" } ?? tr("Максимум")) + "  ·  " + tr("+%@% к добыче", Int(Double(l) * BloomDopamine.masteryBonus * 100)),
+                                     size: 11, color: BUI.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - neighbours (BloomFriends.swift)
+
+struct FriendsView: View {
+    @EnvironmentObject private var game: BloomGame
+    @ObservedObject private var friends = BloomFriends.shared
+    var body: some View {
+        HStack(spacing: 8) {
+            counter("♥", tr("Лайки: %@", friends.likesLeft))
+            counter("🎁", tr("Подарки: %@", friends.giftsLeft))
+        }
+        if friends.loading && friends.neighbors.isEmpty {
+            OutlinedText(text: tr("Ищем соседей…"), size: 14).padding(20)
+        } else if friends.neighbors.isEmpty {
+            OutlinedText(text: friends.failed ? tr("Соседи появятся, когда ты войдёшь в iCloud") : tr("Пока никого рядом. Загляни позже!"),
+                         size: 13, color: BUI.muted, fixed: false, lines: 2).padding(16)
+        }
+        ForEach(friends.neighbors) { n in
+            Card {
+                VStack(spacing: 8) {
+                    HStack(spacing: 10) {
+                        PixelIcon(name: "bloom_hero_" + (n.skin.flatMap { $0 == "pink" ? nil : $0 + "_" } ?? "") + "idle_0", size: 36)
+                            .frame(width: 46, height: 46)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(BUI.ink.opacity(0.4)))
+                        VStack(alignment: .leading, spacing: 3) {
+                            OutlinedText(text: n.name, size: 14)
+                            OutlinedText(text: tr("Ур. %@", n.level) + "  ·  " + tr("Островов: %@", n.islands), size: 11, color: BUI.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if !n.decor.isEmpty {
+                        HStack(spacing: 4) {
+                            ForEach(Array(n.decor.prefix(8).enumerated()), id: \.offset) { _, d in PixelIcon(name: "bloom_decor_" + d, size: 22) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    HStack(spacing: 8) {
+                        Button { friends.like(n, game) } label: {
+                            OutlinedText(text: friends.liked(n) ? tr("Нравится ♥") : tr("Лайк ♥"), size: 14).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(BloomButtonStyle(color: friends.liked(n) ? BUI.panel : BUI.orange, edge: friends.liked(n) ? BUI.ink : BUI.orangeEdge))
+                        .disabled(friends.liked(n) || friends.likesLeft <= 0)
+                        Button { friends.gift(n, game) } label: {
+                            OutlinedText(text: friends.gifted(n) ? tr("Отправлено") : tr("Подарок"), size: 14).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(BloomButtonStyle(color: friends.gifted(n) ? BUI.panel : BUI.green, edge: friends.gifted(n) ? BUI.ink : BUI.greenEdge))
+                        .disabled(friends.gifted(n) || friends.giftsLeft <= 0)
+                    }
+                }
+            }
+        }
+        if friends.myLikes > 0 {
+            OutlinedText(text: tr("Твой остров лайкнули %@ раз", friends.myLikes), size: 12, color: BUI.gold)
+        }
+        Color.clear.frame(height: 1).onAppear { BloomFriends.shared.publish(game); BloomFriends.shared.load(game) }
+    }
+
+    private func counter(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            OutlinedText(text: icon, size: 13)
+            OutlinedText(text: text, size: 12)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 32)
+        .background(RoundedRectangle(cornerRadius: 10).fill(BUI.ink.opacity(0.4)))
     }
 }

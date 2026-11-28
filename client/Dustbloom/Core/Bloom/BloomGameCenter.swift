@@ -66,7 +66,7 @@ final class BloomGameCenter {
                 }
                 self?.signedIn = GKLocalPlayer.local.isAuthenticated
                 Analytics.shared.track("bloom_gamecenter", ["signedIn": self?.signedIn ?? false])
-                if let game { self?.sync(game) }
+                if let game { self?.sync(game); self?.refreshLeague(game) }
             }
         }
     }

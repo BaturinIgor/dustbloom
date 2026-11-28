@@ -31,4 +31,6 @@ LB = {
     "bloom.lb.level": [("en-US", "Highest Level"), ("ru", "Высший уровень")],
     "bloom.lb.gathered": [("en-US", "Gathered in Total"), ("ru", "Всего добыто")],
     "bloom.lb.springs": [("en-US", "New Springs"), ("ru", "Новые вёсны")],
+    "bloom.lb.daily": [("en-US", "Daily Challenge"), ("ru", "Испытание дня")],
+    "bloom.lb.weekly": [("en-US", "Weekly League"), ("ru", "Недельная лига")],
 }

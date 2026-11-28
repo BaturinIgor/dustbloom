@@ -49,6 +49,9 @@ targets:
       path: Dustbloom/Dustbloom.entitlements
       properties:
         com.apple.developer.game-center: true
+        # neighbours' islands: CloudKit public database (client/cloudkit)
+        com.apple.developer.icloud-container-identifiers: [iCloud.game.dustbloom.app]
+        com.apple.developer.icloud-services: [CloudKit]
     info:
       path: Dustbloom/Info.plist
       properties:

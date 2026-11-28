@@ -242,6 +242,9 @@ final class BloomScene: SKScene {
         game.onPetChanged = { [weak self] in self?.refreshPet() }
         game.onHutChanged = { [weak self] i in self?.refreshHut(i, pop: true) }
         game.onTeleport = { [weak self] i in self?.teleport(to: i) }
+        game.onStartChallenge = { [weak self] in self?.startChallengeRun() }
+        game.onLevelGift = { [weak self] in self?.celebrate(big: true) }
+        game.onMastery = { [weak self] in self?.celebrate(big: false) }
         refreshPet()
         for c in game.helpers { addHelper(c, animated: false) }
         if game.isFounder { addHelper("gold", animated: false) }
@@ -252,6 +255,14 @@ final class BloomScene: SKScene {
         // -bloomHappening flock|golden|coins|wind|meteor|treasure: that one, 5 s after start
         if let h = UserDefaults.standard.string(forKey: "bloomHappening") {
             run(.sequence([.wait(forDuration: 5), .run { [weak self] in self?.fireHappening(h) }]))
+        }
+        // -bloomChallenge: a daily challenge run 3 s after start (a free try, or one more)
+        if ProcessInfo.processInfo.arguments.contains("-bloomChallenge") {
+            run(.sequence([.wait(forDuration: 3), .run { [weak self] in
+                guard let self else { return }
+                if !self.game.challengeFree { self.game.s.chTries = 0 }
+                self.game.startChallenge(.free)
+            }]))
         }
         // -bloomDig: two dig spots next to the hero right away
         if UserDefaults.standard.object(forKey: "bloomDig") != nil || ProcessInfo.processInfo.arguments.contains("-bloomDig") {
@@ -602,6 +613,7 @@ final class BloomScene: SKScene {
 
     private func bloom(_ id: Int) {
         happeningMeter += 8
+        run(.sequence([.wait(forDuration: 0.8), .run { [weak self] in self?.coinRain() }]))
         run(.sequence([.wait(forDuration: 1.6), .run { [weak self] in self?.placeCaves(); self?.placeFolk() }]))
         guard let dust = islandNodes[id] else { return }
         // wave starts at the bridge the hero is next to
@@ -1179,6 +1191,7 @@ final class BloomScene: SKScene {
         updateDig(dt)
         updateFoes(dt)
         updateDungeon(dt)
+        updateChallenge(dt)
         updateFolk(dt)
         updatePet(dt)
         game.tick(dt: dt)
@@ -1371,12 +1384,13 @@ final class BloomScene: SKScene {
     private func hit(_ r: Res) {
         guard res[r.cell] === r else { return }
         let mult = game.registerHit(now: now)
-        let crit = Double.random(in: 0..<1) < game.critChance + 0.02 * Double(mult - 1)
-        let base = game.damage + (r.kind.isTree ? game.axeBonus : 0)
+        // the daily challenge: the same hit for everyone, so the board measures skill, not upgrades
+        let crit = Double.random(in: 0..<1) < (chActive ? 0.1 : game.critChance) + 0.02 * Double(mult - 1)
+        let base = chActive ? BloomChallenge.damage : game.damage + (r.kind.isTree ? game.axeBonus : 0)
         let dmg = crit ? base * 2 + 1 : base
         if crit { critFX(r) }
         heroHits += 1
-        if game.hasT("d5"), heroHits % 15 == 0 { quake(dmg: dmg, mult: mult) }
+        if game.hasT("d5"), !chActive, heroHits % 15 == 0 { quake(dmg: dmg, mult: mult) }
         applyHit(r, dmg: dmg, mult: mult, dir: facing)
     }
 
@@ -1540,6 +1554,7 @@ final class BloomScene: SKScene {
         }
         buzz(medium)
         Sfx.playThrottled(.poof, gap: 0.08, volume: 0.7)
+        if r.island == Self.challengeIsland { challengeScored(r, mult: mult, at: p); return }
         let bonus = r.golden ? 5 : 1
         for (item, n) in game.roll(r.kind, mult: mult) { emit(item, n * bonus, from: p, maxPieces: r.golden ? 8 : 4, spread: r.golden ? 20 : 12) }
         let c = game.rollCoins(r.kind, mult: mult) * bonus + (r.golden ? 10 : 0)
@@ -1704,6 +1719,8 @@ final class BloomScene: SKScene {
         let free = cells(of: id).filter { freeCell($0) && hypot(basePoint($0).x - heroPos.x, basePoint($0).y - heroPos.y) > 20 }
         guard let c = free.randomElement() else { return }
         spawn(randomKind(id), at: c, island: id, delay: 0)
+        // now and then a golden one grows back on its own: a little jackpot to spot
+        if Double.random(in: 0..<1) < 0.012, let r = res[c], r.kind != .pond { makeGolden(r) }
         for _ in 0..<4 { petal(at: basePoint(c)) }
         flowerTimer += 1
         if flowerTimer >= 4, let f = cells(of: id).filter(freeCell).randomElement() {
@@ -1873,6 +1890,7 @@ final class BloomScene: SKScene {
     private var lastHappening = ""
 
     private func updateHappenings(_ dt: TimeInterval) {
+        guard !chActive else { return }
         if windLeft > 0 {
             windLeft -= dt
             windClock += dt
@@ -1953,6 +1971,12 @@ final class BloomScene: SKScene {
             .sorted { hypot($0.node.position.x - heroPos.x, $0.node.position.y - heroPos.y) <
                       hypot($1.node.position.x - heroPos.x, $1.node.position.y - heroPos.y) }
         guard let r = near.first(where: { !underHUD($0.node.position) }) ?? near.first else { coinRain(); return }
+        makeGolden(r)
+        game.showToast(BloomToast(title: tr("Золотая находка"), subtitle: tr("Разбей сияющий ресурс: добыча ×5")))
+    }
+
+    /// A golden one: sparkles, and its drops are worth five times as much.
+    private func makeGolden(_ r: Res) {
         r.golden = true
         r.node.run(.colorize(with: Self.goldTint, colorBlendFactor: 0.55, duration: 0.3))
         let p = r.node.position
@@ -1962,7 +1986,6 @@ final class BloomScene: SKScene {
         }, .wait(forDuration: 0.18)])), withKey: "glow")
         for _ in 0..<12 { spark(at: CGPoint(x: p.x, y: p.y + 8), spread: 18, gold: true) }
         Sfx.play(.sparkle, volume: 0.7)
-        game.showToast(BloomToast(title: tr("Золотая находка"), subtitle: tr("Разбей сияющий ресурс: добыча ×5")))
     }
 
     /// Coins rain down around the hero for a few seconds; they land as normal drops.
@@ -2444,7 +2467,7 @@ final class BloomScene: SKScene {
             regenClock += dt
             if regenClock > 3 { regenClock = 0; game.hp += 1 }
         }
-        guard game.foesOn || !foes.isEmpty else { return }
+        guard game.foesOn || !foes.isEmpty, !chActive else { return }
         foeTimer -= dt
         let cap = min(6, 1 + game.owned.count / 2)
         if foeTimer <= 0 {
@@ -3445,6 +3468,112 @@ final class BloomScene: SKScene {
         game.showToast(BloomToast(title: tr("Загадка решена!"), subtitle: tr("+%@ монет, +%@ росинок", r.coins, r.gems)))
     }
 
+    /// Level-up gift taken (big) or a mastery level reached: a burst of confetti around the hero.
+    private func celebrate(big: Bool) {
+        let colors: [UIColor] = [UIColor(red: 1, green: 0.82, blue: 0.25, alpha: 1), UIColor(red: 1, green: 0.45, blue: 0.5, alpha: 1),
+                                 UIColor(red: 0.45, green: 0.75, blue: 1, alpha: 1), UIColor(red: 0.55, green: 0.9, blue: 0.45, alpha: 1)]
+        let n = big ? 36 : 16
+        for i in 0..<n {
+            let c = SKSpriteNode(color: colors[i % colors.count], size: CGSize(width: 2, height: 3))
+            c.position = CGPoint(x: heroPos.x, y: heroPos.y + 14)
+            c.zPosition = 3100
+            c.zRotation = CGFloat.random(in: 0...(2 * .pi))
+            world.addChild(c)
+            let a = CGFloat.random(in: 0.3...(.pi - 0.3)), v = CGFloat.random(in: big ? 40...80 : 25...50)
+            let dx = cos(a) * v, dy = sin(a) * v
+            c.run(.sequence([
+                .group([.moveBy(x: dx, y: dy, duration: 0.35), .rotate(byAngle: 6, duration: 0.9)]),
+                .group([.moveBy(x: dx * 0.2, y: -40, duration: 0.8), .fadeOut(withDuration: 0.8)]),
+                .removeFromParent()]))
+        }
+        for _ in 0..<(big ? 14 : 6) { spark(at: CGPoint(x: heroPos.x, y: heroPos.y + 12), spread: 24, gold: true) }
+        if big { shake(2.5); buzz(heavy); coinRain() } else { buzz(medium) }
+    }
+
+    // MARK: - daily challenge: a seeded arena, 2 minutes, points instead of loot (BloomChallenge.swift)
+
+    private static let challengeIsland = -1
+    private var chActive = false
+    private var chRNG = SeededRNG(0)
+    private var chGoldenAt: TimeInterval = 0
+
+    private func startChallengeRun() {
+        guard dungeon == nil, !chActive else { return }
+        if fishing != nil { endFishing() }
+        chActive = true
+        chRNG = SeededRNG(game.challengeSeed)
+        returnPos = heroPos
+        game.inDungeon = true
+        veil {
+            self.buildArena()
+            for _ in 0..<20 { self.chPlace(delay: Double.random(in: 0...0.3)) }
+            self.chGoldenAt = self.now + 15
+            self.petPos = self.heroPos
+            // the clock starts when the arena is on screen
+            self.game.challenge?.endsAt = Date().addingTimeInterval(BloomChallenge.seconds)
+            self.game.showToast(BloomToast(title: tr("Испытание дня"), subtitle: tr("Набери как можно больше очков за 2 минуты")))
+        }
+        Sfx.play(.chest, volume: 0.6)
+    }
+
+    /// The next thing in today's sequence, on a free floor cell. Same kinds in the same order for everyone.
+    private func chPlace(delay: Double) {
+        let hc = heroCell
+        let free = arenaCells.filter { res[$0] == nil && abs($0.x - hc.x) + abs($0.y - hc.y) > 1 }
+        guard !free.isEmpty else { return }
+        let c = free[Int(chRNG.next() % UInt64(free.count))]
+        let k = BloomChallenge.kinds[Int(chRNG.next() % UInt64(BloomChallenge.kinds.count))]
+        spawn(k, at: c, island: Self.challengeIsland, delay: delay)
+    }
+
+    private func challengeScored(_ r: Res, mult: Int, at p: CGPoint) {
+        let base = BloomChallenge.points[r.kind] ?? 5
+        let pts = Int((Double(base) * (1 + 0.2 * Double(mult - 1))).rounded()) * (r.golden ? 5 : 1)
+        game.addChallengePoints(pts)
+        floatText("+\(pts)", at: CGPoint(x: p.x, y: p.y + 18), color: UIColor(red: 1, green: 0.85, blue: 0.3, alpha: 1), size: r.golden ? 9 : 7, rise: 16)
+        if r.golden {
+            for _ in 0..<16 { spark(at: CGPoint(x: p.x, y: p.y + 8), spread: 26, gold: true) }
+            Sfx.play(.victory, volume: 0.6)
+        }
+        run(.sequence([.wait(forDuration: 0.5), .run { [weak self] in self?.chPlace(delay: 0) }]))
+    }
+
+    private func updateChallenge(_ dt: TimeInterval) {
+        guard chActive, arena != nil else { return }
+        guard let c = game.challenge else { endChallengeRun(); return }
+        if now >= chGoldenAt {
+            // a golden one every 20 s: worth five times the points
+            chGoldenAt = now + 20
+            let list = res.values.filter { $0.island == Self.challengeIsland && !$0.golden }.sorted { ($0.cell.x, $0.cell.y) < ($1.cell.x, $1.cell.y) }
+            if !list.isEmpty {
+                let r = list[Int(chRNG.next() % UInt64(list.count))]
+                r.golden = true
+                r.node.run(.colorize(with: Self.goldTint, colorBlendFactor: 0.55, duration: 0.3))
+                for _ in 0..<10 { spark(at: CGPoint(x: r.node.position.x, y: r.node.position.y + 8), spread: 16, gold: true) }
+                Sfx.play(.sparkle, volume: 0.6)
+            }
+        }
+        if Date() >= c.endsAt { endChallengeRun() }
+    }
+
+    private func endChallengeRun() {
+        guard chActive else { return }
+        chActive = false
+        Sfx.play(.victory, volume: 0.7)
+        buzz(heavy)
+        veil {
+            for r in self.res.values where r.island == Self.challengeIsland {
+                r.node.removeFromParent(); r.shadow.removeFromParent(); self.res[r.cell] = nil
+            }
+            self.teardownDungeon()
+            self.heroPos = self.returnPos
+            self.hero.position = self.heroPos
+            self.cam.position = self.heroPos
+            self.petPos = self.heroPos
+            self.game.finishChallenge()
+        }
+    }
+
     // MARK: - automation: a garden hut plot and a waystone on every owned island (BloomAutomation.swift)
 
     private var hutNodes: [Int: (cell: Cell, node: SKSpriteNode, bubble: SKSpriteNode)] = [:]
@@ -3798,6 +3927,7 @@ final class BloomScene: SKScene {
     }
 
     private func updateHelpers(_ dt: TimeInterval) {
+        guard !chActive else { return }   // the challenge is the hero's alone
         let heroTarget = target()
         for (i, h) in helpers.enumerated() {
             h.clock += dt

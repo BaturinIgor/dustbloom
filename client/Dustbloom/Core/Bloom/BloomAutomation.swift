@@ -82,6 +82,7 @@ extension BloomGame {
         let lv = (hut(island)?.level ?? 0) + 1
         s.huts[String(island)] = HutState(level: lv, since: Date())
         bump("hut.build")
+        if !notifyAsked { askNotify = true }
         Analytics.shared.track("bloom_hut", ["island": island, "level": lv, "player": s.level])
         Sfx.play(.levelUp)
         showToast(BloomToast(title: lv == 1 ? tr("Домик построен!") : tr("Домик улучшен!"),
