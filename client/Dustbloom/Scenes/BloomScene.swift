@@ -4237,6 +4237,7 @@ final class BloomScene: SKScene {
             if dist < demoBestDist - 4 { demoBestDist = dist; demoBestAt = now }
             else if now - demoBestAt > 4 { demoSkip[i] = now + 25; demoSign = nil; return }
         }
+        if let t = thief { goal = t.pos }   // a demo player chases the thief first
         if goal == nil, let ch = chests.first { goal = ch.node.position }
         if goal == nil, game.hasShovel, let d = digSpots.first { goal = d.node.position }
         // show off fishing: walk to a pond nearby and stand next to it
@@ -4379,6 +4380,8 @@ final class BloomScene: SKScene {
         else if riding, !canRide || swinging || digging || stillFor > 0.45 { mount(false) }
         if riding {
             mountNode.xScale = facing
+            // the strider's head sits at its front edge: lead with it so the rider does not hide it
+            mountNode.position.x = facing * 3
             if !moving { mountNode.texture = tex("bloom_mount_idle") }
         }
     }
@@ -4400,6 +4403,7 @@ final class BloomScene: SKScene {
             mountNode.alpha = 1
             mountNode.setScale(1)
             mountNode.xScale = facing
+            mountNode.position.x = facing * 3
             heroSprite.run(.sequence([.moveTo(y: 13, duration: 0.08), .moveTo(y: 9, duration: 0.08)]), withKey: "ride")
             heroShadow.run(.scaleX(to: 1.6, y: 1.2, duration: 0.1))
             puff(at: heroPos, n: 6)
@@ -4427,6 +4431,7 @@ final class BloomScene: SKScene {
     private var thief: Thief?
 
     private func spawnThief() {
+        if logFPS { print(String(format: "[play] thief appears at %.1f s", now)) }
         guard let c = cellsNearHero(80, minDist: 36).dropFirst(3).first?.0 else { coinRain(); return }
         let p = basePoint(c)
         let n = SKSpriteNode(texture: tex("bloom_thief_0"))
@@ -4495,6 +4500,7 @@ final class BloomScene: SKScene {
     }
 
     private func catchThief(_ t: Thief) {
+        if logFPS { print(String(format: "[play] thief caught at %.1f s", now)) }
         thief = nil
         t.node.texture = tex("bloom_thief_dizzy")
         t.node.run(.sequence([.wait(forDuration: 0.9), .group([.scaleY(to: 0.1, duration: 0.25), .fadeOut(withDuration: 0.25)]), .removeFromParent()]))
