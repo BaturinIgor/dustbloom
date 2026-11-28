@@ -46,7 +46,7 @@ final class BloomTests: XCTestCase {
         XCTAssertEqual(BloomContent.picks.count, 7)
         XCTAssertTrue(GatherKind.allCases.allSatisfy { b.gather[$0] != nil })
         XCTAssertFalse(BuildKind.furnace.recipes.isEmpty)
-        XCTAssertEqual(BuildKind.loom.recipes.map(\.id), ["cloth"])
+        XCTAssertEqual(BuildKind.loom.recipes.map(\.id), ["cloth", "cloud_silk"])
     }
 
     func testMarketNeverEatsItemsForNothing() {

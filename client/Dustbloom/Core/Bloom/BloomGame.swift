@@ -373,6 +373,10 @@ final class BloomGame: ObservableObject {
         if args.contains("-bloomAll") {
             for id in 0..<world.islands.count where !s.owned.contains(id) { s.owned.append(id) }
         }
+        // -bloomOwnTo N: own islands 0...N only, so the next ones show their price signs
+        if let t = UserDefaults.standard.object(forKey: "bloomOwnTo") as? String, let n = Int(t) {
+            s.owned = Array(0...min(n, world.islands.count - 1))
+        }
         // -bloomPick N: that pick tier, no lucky forge (fight balance checks at a given damage)
         if let t = UserDefaults.standard.object(forKey: "bloomPick") as? String, let n = Int(t) { s.pick = n; s.lucky = false }
         // -bloomRich: plenty of every material and coins, to try forging and building
