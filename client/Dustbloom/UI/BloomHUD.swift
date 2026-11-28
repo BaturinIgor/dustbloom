@@ -147,11 +147,17 @@ enum BUI {
 struct PixelIcon: View {
     let name: String
     var size: CGFloat = 24
+    @Environment(\.displayScale) private var scale
     var body: some View {
-        Image(Self.resolve(name)).interpolation(.none).resizable().scaledToFit().frame(width: size, height: size)
+        // pixel art only stays straight at a whole number of screen pixels per art pixel:
+        // 24 px art drawn at 28 pt on a 3x screen gets 3- and 4-px columns and looks crooked
+        let (img, side) = Self.pick(name, size: size, scale: scale)
+        Image(img).interpolation(.none).resizable().frame(width: side, height: side)
+            .frame(width: size, height: size)
     }
     /// Items have large interface icons (bloom_icon_*, 24 px) next to the small world drops (bloom_item_*, 12 px).
     private static var cache: [String: String] = [:]
+    private static var pixels: [String: CGFloat] = [:]
     static func resolve(_ name: String) -> String {
         guard name.hasPrefix("bloom_item_") else { return name }
         if let c = cache[name] { return c }
@@ -159,6 +165,29 @@ struct PixelIcon: View {
         let r = UIImage(named: big) != nil ? big : name
         cache[name] = r
         return r
+    }
+    private static func artPixels(_ name: String) -> CGFloat {
+        if let p = pixels[name] { return p }
+        let p = UIImage(named: name).map { max($0.size.width, $0.size.height) * $0.scale } ?? 0
+        pixels[name] = p
+        return p
+    }
+    /// The art and the crisp size closest to the slot: whole screen pixels per art pixel.
+    static func pick(_ name: String, size: CGFloat, scale: CGFloat) -> (String, CGFloat) {
+        let s = max(1, scale)
+        func snapped(_ n: String) -> CGFloat? {
+            let art = artPixels(n)
+            guard art > 0 else { return nil }
+            // nearest whole step, allowed to spill up to 4 pt past the frame; otherwise the step below
+            var k = max(1, (size * s / art).rounded())
+            if k * art / s > size + 4 { k = max(1, k - 1) }
+            return k * art / s
+        }
+        let main = resolve(name)
+        var best = (main, snapped(main) ?? size)
+        // a big icon squeezed far below its slot loses to the small drop drawn crisply
+        if main != name, best.1 < size * 0.7, let small = snapped(name), small > best.1 { best = (name, small) }
+        return best
     }
 }
 
