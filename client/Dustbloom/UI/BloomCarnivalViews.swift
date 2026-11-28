@@ -104,8 +104,8 @@ struct CarnivalView: View {
         if game.s.carn.lamps < game.carnLampMax {
             HStack(spacing: 10) {
                 Button { game.buyLamps() } label: {
+                    // no lamp icon here: the counter above already shows lamps, and long words (de) need the room
                     HStack(spacing: 4) {
-                        PixelIcon(name: "bloom_icon_lamp", size: 18)
                         OutlinedText(text: tr("Зажечь все"), size: 12, fixed: false)
                         PixelIcon(name: "bloom_item_gem", size: 14)
                         OutlinedText(text: "\(BloomCarnival.lampRefillGems)", size: 12)

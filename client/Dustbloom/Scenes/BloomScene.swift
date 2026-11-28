@@ -1318,6 +1318,8 @@ final class BloomScene: SKScene {
         if let b = bossFoe, b.hp > 0 {
             target = CGPoint(x: heroPos.x + (b.pos.x - heroPos.x) * 0.45, y: heroPos.y + 6 + (b.pos.y - heroPos.y) * 0.3)
         }
+        // the plaza is smaller than the screen: keep it framed instead of showing empty sky under it
+        if carnival { target = carnCamTarget() }
         var c = CGPoint(x: cam.position.x + (target.x - cam.position.x) * k,
                         y: cam.position.y + (target.y - cam.position.y) * k)
         if shakeAmp > 0.05 {
@@ -1838,7 +1840,10 @@ final class BloomScene: SKScene {
         var n: BloomGame.Nearby?
         var best: CGFloat = 22
         if let b = homeBalloon, hypot(b.position.x - heroPos.x, b.position.y - heroPos.y) < 24 { n = .balloon; best = 20 }
-        if diveReady(within: 24) { n = .dive; best = 18 }
+        // the dive wins over whatever stands farther away than the bubbles (a waystone on the reef shore)
+        if let d = diveSpots.filter({ now >= $0.readyAt }).map({ hypot($0.node.position.x - heroPos.x, $0.node.position.y - heroPos.y) }).min(), d < 24 {
+            n = .dive; best = d
+        }
         for (b, node) in buildingNodes.values {
             let d = hypot(node.position.x - heroPos.x, node.position.y - heroPos.y)
             if d < best { best = d; n = .building(b.kind) }
@@ -4926,7 +4931,7 @@ final class BloomScene: SKScene {
         }
         // the sky chest: walk up to it
         let cp = u.chest.position
-        if now >= skyChestAt, hypot(cp.x - heroPos.x, cp.y - heroPos.y) < 11 {
+        if now >= skyChestAt, hypot(cp.x - heroPos.x, cp.y - heroPos.y) < 15 {
             skyChestAt = now + BloomIsles.skyChestEvery
             u.chest.texture = tex("bloom_chest_open")
             world.childNode(withName: "skyglow")?.isHidden = true
@@ -5202,11 +5207,23 @@ final class BloomScene: SKScene {
             g.zPosition = 3950
             a.addChild(g)
         }
-        heroPos = CGPoint(x: bp.x, y: bp.y + 16)
+        // in front of the balloon, not hidden behind its basket
+        heroPos = CGPoint(x: bp.x, y: bp.y - 12)
         hero.position = heroPos
-        cam.position = heroPos
+        cam.position = carnCamTarget()
         vel = .zero
         applyDayLight()
+    }
+
+    private func carnCamTarget() -> CGPoint {
+        let ox = CGFloat(carnOrigin.x) * T, oy = CGFloat(carnOrigin.y) * T
+        let pw = CGFloat(carnW) * T, ph = CGFloat(carnH) * T
+        let hw = size.width / zoom / 2, hh = size.height / zoom / 2
+        func fit(_ v: CGFloat, _ lo: CGFloat, _ span: CGFloat, _ half: CGFloat) -> CGFloat {
+            // a margin of one tile so the fence stays in view; centre when the plaza fits whole
+            span + 2 * T <= 2 * half ? lo + span / 2 : min(max(v, lo - T + half), lo + span + T - half)
+        }
+        return CGPoint(x: fit(heroPos.x, ox, pw, hw), y: fit(heroPos.y + 6, oy, ph + 20, hh))
     }
 
     private func carnivalNearby() -> BloomGame.Nearby? {
@@ -5328,7 +5345,7 @@ final class BloomScene: SKScene {
         l.run(.fadeIn(withDuration: 0.2))
     }
 
-    private func tirRowY(_ k: Int) -> CGFloat { [size.height * 0.2, 0, -size.height * 0.2][k] }
+    private func tirRowY(_ k: Int) -> CGFloat { [size.height * 0.17, -size.height * 0.03, -size.height * 0.23][k] }
 
     private func spawnTarget(dive: Bool) {
         guard let l = miniLayer else { return }

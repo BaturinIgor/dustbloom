@@ -57,7 +57,8 @@ struct BloomView: View {
                 let p: BloomPanel? = ["build": .build, "talents": .talents, "shop": .shop, "album": .album,
                                       "daily": .daily, "spring": .spring, "event": .event, "skins": .skins, "feedback": .feedback, "menu": .menu, "bag": .inventory, "anvil": .building(.anvil)][name] ?? (name.hasPrefix("cave:") ? .dungeon(String(name.dropFirst(5))) : name.hasPrefix("npc:") ? .islander(String(name.dropFirst(4))) : nil)
                 let more: BloomPanel? = name == "decor" ? .decor : name == "challenge" ? .challenge : name == "mastery" ? .mastery : name == "friends" ? .friends
-                    : name == "merchant" ? .merchant
+                    : name == "merchant" ? .merchant : name == "carnival" ? .carnival
+                    : name.hasPrefix("booth:") ? .booth(String(name.dropFirst(6)))
                     : name.hasPrefix("island:") ? Int(name.dropFirst(7)).map { BloomPanel.buy($0) }
                     : name.hasPrefix("offer:") ? .offer(String(name.dropFirst(6)))
                     : name.hasPrefix("hut:") ? Int(name.dropFirst(4)).map { BloomPanel.hut($0) }

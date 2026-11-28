@@ -413,6 +413,8 @@ final class BloomGame: ObservableObject {
         if args.contains("-bloomRich") {
             for i in BItem.allCases { s.inv[i.rawValue] = max(s.inv[i.rawValue] ?? 0, 999) }
             s.coins = max(s.coins, 99_999)
+            // and one of each carnival prize, so the decorations panel shows its prize row
+            for d in BloomCarnival.decor { s.carn.decor[d.id] = max(s.carn.decor[d.id] ?? 0, 1) }
         }
         #endif
     }
