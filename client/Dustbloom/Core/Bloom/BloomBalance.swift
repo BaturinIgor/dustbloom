@@ -37,7 +37,7 @@ struct BloomBalance {
     var shop = Shop()
     /// Garden huts (BloomAutomation.swift): per level 1...3.
     struct Huts { var level = 8; var interval = [90.0, 60, 40]; var capHours = [2.0, 4, 6]; var coinDiv = 8; var coinMult = [1.0, 2.5, 6]
-        var items: [Cost] = [[(.wood, 25), (.stone, 15)], [(.brick, 10), (.wood, 30)], [(.iron_bar, 6), (.brick, 15)]]; var passBonus = 0.5 }
+        var items: [Cost] = [[(.wood, 25), (.stone, 15)], [(.plank, 15), (.brick, 10)], [(.iron_bar, 6), (.rope, 6)]]; var passBonus = 0.5 }
     var huts = Huts()
     var autoCraftLevel = 10
 

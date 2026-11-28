@@ -87,6 +87,12 @@ class Canvas:
                 if ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1:
                     self.put(x, y, c, a)
 
+    def hole(self, cx, cy, rx, ry):
+        for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+            for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+                if 0 <= x < self.w and 0 <= y < self.h and ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1:
+                    self.px[x, y] = (0, 0, 0, 0)
+
     def outline(self, c='ink'):
         """1 px outline around every opaque pixel (selective outline colour)."""
         src = self.im.copy().load()
@@ -1848,6 +1854,7 @@ def folk():
             islander(n, f)
     puzzle_tiles()
     automation()
+    content3()
 
 
 # ---------------------------------------------------------------- automation: garden huts (plot + 3 levels), teleport stones
@@ -1910,6 +1917,89 @@ def automation():
         hut(lv)
     for f in range(2):
         waystone(f)
+
+
+# ---------------------------------------------------------------- stage 7b: sawmill, bakery, jeweler and their goods
+def item3(name):
+    cv = Canvas(12, 12)
+    if name == 'plank':
+        for k, y in enumerate((3, 6)):
+            cv.rect(1, y, 10, y + 2, 'plank'); cv.rect(1, y, 10, y, 'd3'); cv.put(3 + k * 4, y + 1, 't1')
+        cv.rect(2, 9, 9, 10, 't1')
+    elif name == 'rope':
+        cv.disc(6, 6, 4.6, 4.6, 'd2'); cv.hole(6, 6, 2.2, 2.2)
+        for a in range(0, 360, 60):
+            import math as _m
+            cv.put(int(6 + _m.cos(_m.radians(a)) * 3.6), int(6 + _m.sin(_m.radians(a)) * 3.6), 'd3')
+        cv.put(10, 10, 'd2'); cv.put(11, 11, 'd1')
+    elif name == 'pie':
+        cv.disc(6, 7.5, 5.2, 3, 'd2'); cv.disc(6, 6.6, 4.4, 2.2, 'd3')
+        cv.put(4, 6, 'berry'); cv.put(6, 7, 'berry'); cv.put(8, 6, 'berry'); cv.put(5, 8, 'berry_d')
+        cv.rect(2, 9, 9, 9, 'd1')
+    elif name == 'fish_pie':
+        cv.disc(6, 7.5, 5.2, 3, 'd1'); cv.disc(6, 6.6, 4.4, 2.2, 'd2')
+        cv.disc(6, 6.5, 2.4, 1.2, 'brick'); cv.put(9, 6, 'brick_d'); cv.put(4, 6, 'ink')
+    elif name == 'ring':
+        cv.disc(6, 7, 4, 3.6, 'gold_d'); cv.hole(6, 7, 2.4, 2); cv.disc(6, 3, 2, 1.8, 'gem'); cv.put(5, 2, 'gem_l')
+        cv.put(3, 6, 'gold_l')
+    elif name == 'crown':
+        cv.rect(1, 6, 10, 10, 'gold'); cv.rect(1, 9, 10, 10, 'gold_d')
+        for x in (1, 5, 10):
+            cv.rect(x, 2, x, 6, 'gold'); cv.put(x, 1, 'gold_l')
+        cv.rect(3, 4, 3, 6, 'gold'); cv.rect(8, 4, 8, 6, 'gold')
+        cv.put(3, 7, 'berry'); cv.put(5, 7, 'gem'); cv.put(8, 7, 'potion'); cv.put(2, 7, 'gold_l')
+    cv.outline('ink')
+    sprite('bloom_item_' + name, cv)
+
+
+def sawmill():
+    cv = Canvas(22, 22)
+    x, y = 11, 22 - BASE - 1
+    cv.rect(x - 9, y - 7, x + 9, y, 't1'); cv.rect(x - 9, y - 7, x + 9, y - 7, 't2')
+    for k in range(-9, 10, 3):
+        cv.rect(x + k, y - 6, x + k, y, 't0')
+    for k in range(5):
+        cv.rect(x - 10 + k, y - 8 - k, x + 10 - k, y - 8 - k, 'plank' if k % 2 else 'd3')
+    cv.disc(x + 4, y - 9, 4, 4, 'bar'); cv.disc(x + 4, y - 9, 1.4, 1.4, 'bar_d')
+    for a in range(0, 360, 45):
+        cv.put(int(x + 4 + math.cos(math.radians(a)) * 5), int(y - 9 + math.sin(math.radians(a)) * 5), 'bar_l')
+    cv.rect(x - 8, y - 3, x - 2, y - 1, 'd2'); cv.rect(x - 8, y - 3, x - 2, y - 3, 'd3')
+    cv.outline('ink')
+    sprite('bloom_sawmill', cv)
+
+
+def bakery():
+    cv = Canvas(20, 24)
+    x, y = 10, 24 - BASE - 1
+    cv.rect(x - 7, y - 10, x + 7, y, 'cream'); cv.rect(x - 7, y - 10, x - 6, y, 'white')
+    for k in range(6):
+        cv.rect(x - 8 + k, y - 11 - k, x + 8 - k, y - 11 - k, 'berry' if k % 2 else 'canvas_w')
+    cv.rect(x - 2, y - 6, x + 2, y, 'd0'); cv.put(x + 1, y - 3, 'gold')
+    cv.rect(x - 6, y - 8, x - 4, y - 6, 'fire2'); cv.rect(x + 4, y - 8, x + 6, y - 6, 'fire2')
+    cv.rect(x + 3, y - 20, x + 4, y - 15, 'brick_d'); cv.put(x + 4, y - 22, 'u3'); cv.put(x + 5, y - 23, 'u2')
+    cv.disc(x, y - 13, 2.4, 1.4, 'd2'); cv.put(x - 1, y - 14, 'd3')
+    cv.outline('ink')
+    sprite('bloom_bakery', cv)
+
+
+def jeweler():
+    cv = Canvas(20, 26)
+    x, y = 10, 26 - BASE - 1
+    cv.rect(x - 7, y - 11, x + 7, y, 'obs'); cv.rect(x - 7, y - 11, x - 6, y, 'obs_l')
+    for k in range(7):
+        cv.rect(x - 8 + k, y - 12 - k, x + 8 - k, y - 12 - k, 'gem_d' if k % 2 else 'gem')
+    cv.rect(x - 8, y - 12, x + 8, y - 12, 'gold_d')
+    cv.rect(x - 2, y - 6, x + 2, y, 'gold_d'); cv.rect(x - 1, y - 5, x + 1, y - 1, 'ink')
+    cv.rect(x - 6, y - 9, x - 4, y - 7, 'gem_l'); cv.rect(x + 4, y - 9, x + 6, y - 7, 'gem_l')
+    cv.disc(x, y - 21, 1.8, 1.8, 'gem_l'); cv.put(x, y - 23, 'white')
+    cv.outline('ink')
+    sprite('bloom_jeweler', cv)
+
+
+def content3():
+    for n in ('rope', 'pie', 'fish_pie', 'ring', 'crown'):   # plank: the original item() icon
+        item3(n)
+    sawmill(); bakery(); jeweler()
 
 
 if __name__ == '__main__':

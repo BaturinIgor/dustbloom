@@ -191,7 +191,7 @@ extension BloomGame {
         let day = BloomMeta.dayKey()
         guard eventIs("fair"), s.fairDay != day else { return }
         var rng = BloomMeta.SeededRNG(state: UInt64(day.filter(\.isNumber)) ?? 1)
-        let pool = BItem.allCases.filter { $0 != .lantern && ($0.price <= 1 || count($0) > 0) }
+        let pool = BItem.allCases.filter { $0 != .lantern && $0 != .crown && ($0.price <= 1 || count($0) > 0) }
         let picks = Array(pool.shuffled(using: &rng).prefix(3)).sorted { $0.price < $1.price }
         s.fairOrders = picks.map { i in
             let value = Double(Int.random(in: 90...170, using: &rng)) * Double(max(3, s.owned.count)) / 3

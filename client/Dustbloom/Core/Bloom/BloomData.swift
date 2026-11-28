@@ -4,6 +4,7 @@ import Foundation
 enum BItem: String, CaseIterable, Codable, Identifiable {
     case wood, stone, berry, cotton, flower, iron_ore, gold_ore, crystal, brick, iron_bar, gold_bar, cloth
     case sand, glass, fish, smoked_fish, mushroom, honey, jam, elixir, obsidian, stardust, lantern
+    case plank, rope, pie, fish_pie, ring, crown
 
     var id: String { rawValue }
     var sprite: String { "bloom_item_" + rawValue }
@@ -33,6 +34,12 @@ enum BItem: String, CaseIterable, Codable, Identifiable {
         case .obsidian: return tr("Обсидиан")
         case .stardust: return tr("Звёздная пыль")
         case .lantern: return tr("Звёздный фонарь")
+        case .plank: return tr("Доска")
+        case .rope: return tr("Верёвка")
+        case .pie: return tr("Ягодный пирог")
+        case .fish_pie: return tr("Рыбник")
+        case .ring: return tr("Кольцо")
+        case .crown: return tr("Корона")
         }
     }
 
@@ -74,6 +81,7 @@ struct Recipe: Identifiable {
 
 enum BuildKind: String, CaseIterable, Codable, Identifiable {
     case furnace, market, anvil, loom, nursery, smokehouse, cauldron, observatory
+    case sawmill, bakery, jeweler
 
     var id: String { rawValue }
     var title: String {
@@ -86,6 +94,9 @@ enum BuildKind: String, CaseIterable, Codable, Identifiable {
         case .smokehouse: return tr("Коптильня")
         case .cauldron: return tr("Котёл")
         case .observatory: return tr("Обсерватория")
+        case .sawmill: return tr("Лесопилка")
+        case .bakery: return tr("Пекарня")
+        case .jeweler: return tr("Ювелир")
         }
     }
     var blurb: String {
@@ -98,13 +109,16 @@ enum BuildKind: String, CaseIterable, Codable, Identifiable {
         case .smokehouse: return tr("Коптит рыбу, она дорого стоит")
         case .cauldron: return tr("Варит варенье и эликсиры")
         case .observatory: return tr("Собирает звёздные фонари")
+        case .sawmill: return tr("Пилит доски и вьёт верёвки")
+        case .bakery: return tr("Печёт пироги, их любят на рынке")
+        case .jeweler: return tr("Делает кольца и короны, самые дорогие вещи")
         }
     }
     var sprite: String { self == .furnace ? "bloom_furnace_0" : "bloom_" + rawValue }
     var cost: Cost { BloomBalance.shared.buildings[self]?.cost ?? [] }
     var unlockLevel: Int { BloomBalance.shared.buildings[self]?.level ?? 1 }
     var recipes: [Recipe] {
-        let order = ["brick", "iron_bar", "gold_bar", "glass", "cloth", "smoked_fish", "jam", "elixir", "lantern"]
+        let order = ["brick", "iron_bar", "gold_bar", "glass", "cloth", "smoked_fish", "jam", "elixir", "lantern", "plank", "rope", "pie", "fish_pie", "ring", "crown"]
         return order.compactMap { id in
             guard let r = BloomBalance.shared.recipes[id], r.at == rawValue, let out = BItem(rawValue: id) else { return nil }
             return Recipe(id: id, output: out, cost: r.cost, seconds: r.seconds)
@@ -131,8 +145,11 @@ enum BloomContent {
         3: tr("Открыта наковальня"),
         4: tr("Открыт питомник помощников"),
         5: tr("Открыт ткацкий станок"),
+        6: tr("Открыта лесопилка"),
         8: tr("Открыта коптильня"),
+        9: tr("Открыта пекарня"),
         10: tr("Открыт котёл"),
+        12: tr("Открыт ювелир"),
         13: tr("Открыта обсерватория"),
     ]
 

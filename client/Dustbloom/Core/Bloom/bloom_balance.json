@@ -240,7 +240,13 @@
   "elixir": 95,
   "obsidian": 45,
   "stardust": 70,
-  "lantern": 420
+  "lantern": 420,
+  "plank": 5,
+  "rope": 11,
+  "pie": 30,
+  "fish_pie": 48,
+  "ring": 72,
+  "crown": 240
  },
  "coinChance": 0.18,
  "respawnPerIsland": 0.2,
@@ -449,6 +455,57 @@
      15
     ]
    ]
+  },
+  "sawmill": {
+   "level": 6,
+   "cost": [
+    [
+     "wood",
+     60
+    ],
+    [
+     "brick",
+     20
+    ],
+    [
+     "iron_bar",
+     5
+    ]
+   ]
+  },
+  "bakery": {
+   "level": 9,
+   "cost": [
+    [
+     "plank",
+     30
+    ],
+    [
+     "brick",
+     40
+    ],
+    [
+     "glass",
+     10
+    ]
+   ]
+  },
+  "jeweler": {
+   "level": 12,
+   "cost": [
+    [
+     "plank",
+     50
+    ],
+    [
+     "gold_bar",
+     20
+    ],
+    [
+     "glass",
+     20
+    ]
+   ]
   }
  },
  "recipes": {
@@ -573,6 +630,86 @@
     ]
    ],
    "seconds": 30
+  },
+  "plank": {
+   "at": "sawmill",
+   "cost": [
+    [
+     "wood",
+     3
+    ]
+   ],
+   "seconds": 6
+  },
+  "rope": {
+   "at": "sawmill",
+   "cost": [
+    [
+     "cotton",
+     4
+    ]
+   ],
+   "seconds": 9
+  },
+  "pie": {
+   "at": "bakery",
+   "cost": [
+    [
+     "berry",
+     6
+    ],
+    [
+     "honey",
+     1
+    ]
+   ],
+   "seconds": 16
+  },
+  "fish_pie": {
+   "at": "bakery",
+   "cost": [
+    [
+     "smoked_fish",
+     1
+    ],
+    [
+     "berry",
+     4
+    ]
+   ],
+   "seconds": 20
+  },
+  "ring": {
+   "at": "jeweler",
+   "cost": [
+    [
+     "gold_bar",
+     2
+    ],
+    [
+     "crystal",
+     1
+    ]
+   ],
+   "seconds": 24
+  },
+  "crown": {
+   "at": "jeweler",
+   "cost": [
+    [
+     "gold_bar",
+     4
+    ],
+    [
+     "crystal",
+     3
+    ],
+    [
+     "obsidian",
+     2
+    ]
+   ],
+   "seconds": 40
   }
  },
  "helperCost": {
@@ -852,6 +989,22 @@
    "xp": 0
   },
   {
+   "title": "Построй лесопилку",
+   "icon": "bloom_sawmill",
+   "key": "build.sawmill",
+   "target": 1,
+   "coins": 150,
+   "xp": 0
+  },
+  {
+   "title": "Распили 30 досок",
+   "icon": "bloom_item_plank",
+   "key": "craft.plank",
+   "target": 30,
+   "coins": 150,
+   "xp": 0
+  },
+  {
    "title": "Владей 5 островами",
    "icon": "bloom_sign",
    "key": "islands",
@@ -1084,6 +1237,22 @@
    "xp": 200
   },
   {
+   "title": "Построй пекарню",
+   "icon": "bloom_bakery",
+   "key": "build.bakery",
+   "target": 1,
+   "coins": 600,
+   "xp": 0
+  },
+  {
+   "title": "Испеки 10 пирогов",
+   "icon": "bloom_item_pie",
+   "key": "craft.pie",
+   "target": 10,
+   "coins": 600,
+   "xp": 0
+  },
+  {
    "title": "Построй котёл",
    "icon": "bloom_cauldron",
    "key": "build.cauldron",
@@ -1114,6 +1283,22 @@
    "target": 10,
    "coins": 1800,
    "xp": 270
+  },
+  {
+   "title": "Построй мастерскую ювелира",
+   "icon": "bloom_jeweler",
+   "key": "build.jeweler",
+   "target": 1,
+   "coins": 1200,
+   "xp": 0
+  },
+  {
+   "title": "Сделай 5 колец",
+   "icon": "bloom_item_ring",
+   "key": "craft.ring",
+   "target": 5,
+   "coins": 1200,
+   "xp": 0
   },
   {
    "title": "Собери все 5 реликвий",
@@ -1170,6 +1355,22 @@
    "target": 5,
    "coins": 5000,
    "xp": 400
+  },
+  {
+   "title": "Испеки 5 рыбников",
+   "icon": "bloom_item_fish_pie",
+   "key": "craft.fish_pie",
+   "target": 5,
+   "coins": 2000,
+   "xp": 0
+  },
+  {
+   "title": "Сделай 3 короны",
+   "icon": "bloom_item_crown",
+   "key": "craft.crown",
+   "target": 3,
+   "coins": 3000,
+   "xp": 0
   }
  ],
  "chest": {
@@ -1320,12 +1521,12 @@
    ],
    [
     [
-     "brick",
-     10
+     "plank",
+     15
     ],
     [
-     "wood",
-     30
+     "brick",
+     10
     ]
    ],
    [
@@ -1334,8 +1535,8 @@
      6
     ],
     [
-     "brick",
-     15
+     "rope",
+     6
     ]
    ]
   ],

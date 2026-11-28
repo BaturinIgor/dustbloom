@@ -400,7 +400,13 @@ final class BloomScene: SKScene {
             s.addChild(coin)
             let l = textSprite(game.islandPrice(locked).compact, size: 6, color: UIColor(red: 0.17, green: 0.14, blue: 0.25, alpha: 1),
                                alignLeft: true, outline: false)
-            l.position = CGPoint(x: -1.5, y: 8.5)
+            // coin + number centred on the board; a long price ("110K") shrinks instead of spilling over the edge
+            let coinW = coin.size.width, lw = l.calculateAccumulatedFrame().width
+            let room = sp.size.width - 5 - coinW - 1
+            if lw > room { l.setScale(room / lw) }
+            let total = coinW + 1 + min(lw, room)
+            coin.position.x = -total / 2 + coinW / 2
+            l.position = CGPoint(x: -total / 2 + coinW + 1, y: 8.5)
             s.addChild(l)
             s.run(.repeatForever(.sequence([.moveBy(x: 0, y: 1.5, duration: 0.8), .moveBy(x: 0, y: -1.5, duration: 0.8)])))
             world.addChild(s)
@@ -549,12 +555,12 @@ final class BloomScene: SKScene {
             n.run(.repeatForever(.animate(with: [tex("bloom_furnace_0"), tex("bloom_furnace_1")], timePerFrame: 0.18)))
         }
         buildingNodes[b.cell] = (b, n)
-        if b.kind == .furnace || b.kind == .smokehouse || b.kind == .cauldron || b.kind == .observatory {
+        if b.kind == .furnace || b.kind == .smokehouse || b.kind == .cauldron || b.kind == .observatory || b.kind == .bakery || b.kind == .jeweler {
             let g = SKSpriteNode(texture: glowTexture)
             g.blendMode = .add
-            g.color = b.kind == .observatory ? UIColor(red: 0.6, green: 0.7, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.62, blue: 0.25, alpha: 1)
+            g.color = b.kind == .observatory || b.kind == .jeweler ? UIColor(red: 0.6, green: 0.7, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.62, blue: 0.25, alpha: 1)
             g.colorBlendFactor = 1
-            g.setScale(b.kind == .observatory ? 0.7 : 0.9)
+            g.setScale(b.kind == .observatory || b.kind == .jeweler ? 0.7 : 0.9)
             g.position = CGPoint(x: p.x, y: p.y + 8)
             g.zPosition = 3950
             g.alpha = nightLevel * 0.8

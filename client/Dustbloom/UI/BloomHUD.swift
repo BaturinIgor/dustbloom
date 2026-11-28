@@ -304,7 +304,7 @@ struct BloomHUD: View {
                 Circle().fill(BUI.ink).frame(width: 78, height: 78)
                 Circle().fill(BUI.orange).frame(width: 68, height: 68)
                 Circle().fill(Color.white.opacity(0.25)).frame(width: 52, height: 28).offset(y: -16)
-                OutlinedText(text: tr("Строить"), size: 12.5)
+                OutlinedText(text: tr("Строить"), size: 12.5, fixed: false).frame(width: 58)
             }
         }
         .buttonStyle(.plain)
