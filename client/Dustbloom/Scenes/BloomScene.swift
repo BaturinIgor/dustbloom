@@ -15,9 +15,16 @@ final class BloomScene: SKScene {
 
     // textures
     private var texCache: [String: SKTexture] = [:]
+    /// All bloom_* sprites come from one atlas texture, so SpriteKit can draw many of them in one batch.
+    /// SKTexture(imageNamed:) loads asset-catalog images one by one, even inside a .spriteatlas.
+    private static let atlas = SKTextureAtlas(named: "Bloom")
+    private static let atlasNames = Set(atlas.textureNames)
     private func tex(_ n: String) -> SKTexture {
         if let t = texCache[n] { return t }
-        let t = SKTexture(imageNamed: n)
+        let t = Self.atlasNames.contains(n) ? Self.atlas.textureNamed(n) : SKTexture(imageNamed: n)
+        #if DEBUG
+        if texCache.isEmpty, logFPS { print("[tex] atlas Bloom has \(Self.atlasNames.count) textures") }
+        #endif
         t.filteringMode = .nearest
         texCache[n] = t
         #if DEBUG
@@ -2226,20 +2233,38 @@ final class BloomScene: SKScene {
         swayers.append((n, phase, amp, 2 * .pi / period))
     }
 
+    /// Indexes into `swayers` near the camera, rebuilt a few times a second: the full list holds every
+    /// tuft, flower, bush and tree on all islands, and walking all of it each frame was the scene's
+    /// biggest per-frame cost on a big farm.
+    private var swayNear: [Int] = []
+    private var swayScan: TimeInterval = 0
+    private var swayScanAt = CGPoint(x: -1e6, y: -1e6)
+
     private func updateSway(_ dt: TimeInterval) {
         swayClock += dt
-        let hw = size.width / zoom / 2 + 24, hh = size.height / zoom / 2 + 40
+        swayScan -= dt
         let c = cam.position
+        if swayScan <= 0 || hypot(c.x - swayScanAt.x, c.y - swayScanAt.y) > 40 {
+            swayScan = 0.4
+            swayScanAt = c
+            // margin covers what the camera can reach before the next scan
+            let hw = size.width / zoom / 2 + 64, hh = size.height / zoom / 2 + 80
+            var i = 0
+            while i < swayers.count {
+                if swayers[i].node.parent == nil { swayers.swapAt(i, swayers.count - 1); swayers.removeLast(); continue }
+                i += 1
+            }
+            swayNear = swayers.indices.filter {
+                abs(swayers[$0].node.position.x - c.x) < hw && abs(swayers[$0].node.position.y - c.y) < hh
+            }
+        }
         let t = CGFloat(swayClock)
-        var i = 0
-        while i < swayers.count {
+        for i in swayNear where i < swayers.count {
             let e = swayers[i]
-            if e.node.parent == nil { swayers.swapAt(i, swayers.count - 1); swayers.removeLast(); continue }
             // a node busy with its own actions (a hit shake, a fall, a pop-in) is left alone
-            if abs(e.node.position.x - c.x) < hw, abs(e.node.position.y - c.y) < hh, !e.node.hasActions() {
+            if e.node.parent != nil, !e.node.hasActions() {
                 e.node.zRotation = e.amp * sin(t * e.speed + e.phase)
             }
-            i += 1
         }
     }
 
