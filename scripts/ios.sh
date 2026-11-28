@@ -26,6 +26,24 @@ fi
 export BUNDLE_ID="${BUNDLE_ID:-game.dustbloom.app}"
 export DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-}"
 
+# Optional App Store Connect API key, so archive and upload do not depend on the Apple ID
+# signed in to Xcode (that sign-in lapses and export fails with "App Store Connect access ... is required").
+# Put in client/.env.local (never in git):
+#   ASC_KEY_ID=ABC123DEFG
+#   ASC_ISSUER_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+#   ASC_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_ABC123DEFG.p8   (this is the default)
+ASC_AUTH=()
+if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" ]]; then
+  ASC_KEY_PATH="${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8}"
+  ASC_KEY_PATH="${ASC_KEY_PATH/#\~/$HOME}"
+  if [[ ! -f "$ASC_KEY_PATH" ]]; then
+    echo "ASC key file not found: $ASC_KEY_PATH" >&2
+    exit 1
+  fi
+  ASC_AUTH=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+  echo "Signing in to App Store Connect with API key ${ASC_KEY_ID:0:2}… (not the Xcode account)"
+fi
+
 generate() {
   if ! command -v xcodegen >/dev/null; then
     echo "Installing XcodeGen with Homebrew..."
@@ -66,7 +84,7 @@ case "$cmd" in
       -project "$CLIENT/Dustbloom.xcodeproj" -scheme Dustbloom \
       -destination "generic/platform=iOS" \
       -archivePath "$BUILD/Dustbloom.xcarchive" \
-      -allowProvisioningUpdates \
+      -allowProvisioningUpdates ${ASC_AUTH[@]+"${ASC_AUTH[@]}"} \
       CURRENT_PROJECT_VERSION="$build_number" \
       -quiet
     sed "s/__TEAM__/$DEVELOPMENT_TEAM/" "$ROOT/scripts/ExportOptions.plist" > "$BUILD/ExportOptions.plist"
@@ -76,7 +94,7 @@ case "$cmd" in
       -archivePath "$BUILD/Dustbloom.xcarchive" \
       -exportOptionsPlist "$BUILD/ExportOptions.plist" \
       -exportPath "$BUILD/export" \
-      -allowProvisioningUpdates
+      -allowProvisioningUpdates ${ASC_AUTH[@]+"${ASC_AUTH[@]}"}
     echo "Uploaded build $build_number. It appears in TestFlight after Apple's processing (usually 5-30 min)."
     ;;
   *)
