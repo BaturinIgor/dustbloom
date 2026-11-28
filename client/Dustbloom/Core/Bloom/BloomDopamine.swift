@@ -24,9 +24,9 @@ enum BloomDopamine {
 
     static func masteryKey(_ k: GatherKind) -> String {
         switch k {
-        case .tree, .pine, .palm: return "gather.tree"
-        case .rock, .rock_iron, .rock_gold, .crystal, .dune, .obsidian, .starstone: return "gather.rock"
-        case .bush_berry, .bush_cotton, .mushroom, .hive: return "gather.bush"
+        case .tree, .pine, .palm, .snowpine, .skytree: return "gather.tree"
+        case .rock, .rock_iron, .rock_gold, .crystal, .dune, .obsidian, .starstone, .iceberg, .coral, .ruin: return "gather.rock"
+        case .bush_berry, .bush_cotton, .mushroom, .hive, .clam, .vine, .cloudpuff: return "gather.bush"
         case .pond: return "gather.pond"
         }
     }

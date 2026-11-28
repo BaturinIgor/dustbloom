@@ -215,6 +215,138 @@
      1.0
     ]
    ]
+  },
+  "snowpine": {
+   "hp": 150,
+   "xp": 36,
+   "drops": [
+    [
+     "wood",
+     4,
+     5,
+     1.0
+    ],
+    [
+     "ice",
+     1,
+     1,
+     0.35
+    ]
+   ]
+  },
+  "iceberg": {
+   "hp": 170,
+   "xp": 40,
+   "drops": [
+    [
+     "ice",
+     1,
+     2,
+     1.0
+    ]
+   ]
+  },
+  "coral": {
+   "hp": 190,
+   "xp": 44,
+   "drops": [
+    [
+     "coral",
+     1,
+     2,
+     1.0
+    ],
+    [
+     "pearl",
+     1,
+     1,
+     0.12
+    ]
+   ]
+  },
+  "clam": {
+   "hp": 200,
+   "xp": 44,
+   "drops": [
+    [
+     "pearl",
+     1,
+     1,
+     1.0
+    ],
+    [
+     "fish",
+     1,
+     2,
+     0.4
+    ]
+   ]
+  },
+  "ruin": {
+   "hp": 240,
+   "xp": 52,
+   "drops": [
+    [
+     "old_coin",
+     1,
+     1,
+     1.0
+    ],
+    [
+     "stone",
+     2,
+     3,
+     1.0
+    ]
+   ]
+  },
+  "vine": {
+   "hp": 110,
+   "xp": 34,
+   "drops": [
+    [
+     "herb",
+     1,
+     2,
+     1.0
+    ]
+   ]
+  },
+  "cloudpuff": {
+   "hp": 200,
+   "xp": 46,
+   "drops": [
+    [
+     "fluff",
+     1,
+     2,
+     1.0
+    ]
+   ]
+  },
+  "skytree": {
+   "hp": 280,
+   "xp": 58,
+   "drops": [
+    [
+     "wood",
+     5,
+     6,
+     1.0
+    ],
+    [
+     "fluff",
+     1,
+     1,
+     0.6
+    ],
+    [
+     "stardust",
+     1,
+     1,
+     0.2
+    ]
+   ]
   }
  },
  "prices": {
@@ -246,7 +378,17 @@
   "pie": 30,
   "fish_pie": 48,
   "ring": 72,
-  "crown": 240
+  "crown": 240,
+  "ice": 110,
+  "coral": 115,
+  "pearl": 220,
+  "old_coin": 230,
+  "herb": 75,
+  "fluff": 140,
+  "sorbet": 380,
+  "cloud_silk": 600,
+  "necklace": 700,
+  "charm": 2000
  },
  "coinChance": 0.18,
  "respawnPerIsland": 0.2,
@@ -262,7 +404,11 @@
   110000,
   170000,
   260000,
-  400000
+  400000,
+  330000,
+  450000,
+  600000,
+  800000
  ],
  "picks": [
   {
@@ -331,6 +477,23 @@
     [
      "stardust",
      15
+    ]
+   ]
+  },
+  {
+   "damage": 13,
+   "cost": [
+    [
+     "ice",
+     40
+    ],
+    [
+     "stardust",
+     30
+    ],
+    [
+     "obsidian",
+     20
     ]
    ]
   }
@@ -504,6 +667,23 @@
     [
      "glass",
      20
+    ]
+   ]
+  },
+  "altar": {
+   "level": 16,
+   "cost": [
+    [
+     "stone",
+     300
+    ],
+    [
+     "old_coin",
+     8
+    ],
+    [
+     "gold_bar",
+     30
     ]
    ]
   }
@@ -710,6 +890,74 @@
     ]
    ],
    "seconds": 40
+  },
+  "sorbet": {
+   "at": "cauldron",
+   "cost": [
+    [
+     "ice",
+     2
+    ],
+    [
+     "berry",
+     6
+    ],
+    [
+     "honey",
+     2
+    ]
+   ],
+   "seconds": 25
+  },
+  "cloud_silk": {
+   "at": "loom",
+   "cost": [
+    [
+     "fluff",
+     3
+    ],
+    [
+     "cloth",
+     2
+    ]
+   ],
+   "seconds": 30
+  },
+  "necklace": {
+   "at": "jeweler",
+   "cost": [
+    [
+     "pearl",
+     2
+    ],
+    [
+     "gold_bar",
+     3
+    ]
+   ],
+   "seconds": 40
+  },
+  "charm": {
+   "at": "altar",
+   "cost": [
+    [
+     "old_coin",
+     3
+    ],
+    [
+     "pearl",
+     1
+    ],
+    [
+     "herb",
+     3
+    ],
+    [
+     "stardust",
+     2
+    ]
+   ],
+   "seconds": 60
   }
  },
  "helperCost": {
@@ -1333,7 +1581,7 @@
    "xp": 310
   },
   {
-   "title": "Открой все острова",
+   "title": "Владей 12 островами",
    "icon": "bloom_sign",
    "key": "islands",
    "target": 12,
@@ -1371,6 +1619,118 @@
    "target": 3,
    "coins": 3000,
    "xp": 0
+  },
+  {
+   "title": "Наколи 30 льда",
+   "icon": "bloom_item_ice",
+   "key": "item.ice",
+   "target": 30,
+   "coins": 3500,
+   "xp": 420
+  },
+  {
+   "title": "Выкуй звёздную кирку",
+   "icon": "bloom_pick_6",
+   "key": "pick",
+   "target": 6,
+   "coins": 5000,
+   "xp": 450
+  },
+  {
+   "title": "Приготовь 5 сорбетов",
+   "icon": "bloom_item_sorbet",
+   "key": "craft.sorbet",
+   "target": 5,
+   "coins": 4000,
+   "xp": 440
+  },
+  {
+   "title": "Наколи 150 льда",
+   "icon": "bloom_item_ice",
+   "key": "item.ice",
+   "target": 150,
+   "coins": 9000,
+   "xp": 460
+  },
+  {
+   "title": "Найди 10 жемчужин",
+   "icon": "bloom_item_pearl",
+   "key": "item.pearl",
+   "target": 10,
+   "coins": 4500,
+   "xp": 460
+  },
+  {
+   "title": "Сделай 3 жемчужных ожерелья",
+   "icon": "bloom_item_necklace",
+   "key": "craft.necklace",
+   "target": 3,
+   "coins": 5500,
+   "xp": 480
+  },
+  {
+   "title": "Найди 40 жемчужин",
+   "icon": "bloom_item_pearl",
+   "key": "item.pearl",
+   "target": 40,
+   "coins": 11000,
+   "xp": 500
+  },
+  {
+   "title": "Владей 14 островами",
+   "icon": "bloom_sign",
+   "key": "islands",
+   "target": 14,
+   "coins": 6000,
+   "xp": 500
+  },
+  {
+   "title": "Построй древний алтарь",
+   "icon": "bloom_altar",
+   "key": "build.altar",
+   "target": 1,
+   "coins": 6000,
+   "xp": 520
+  },
+  {
+   "title": "Откопай 40 древних монет",
+   "icon": "bloom_item_old_coin",
+   "key": "item.old_coin",
+   "target": 40,
+   "coins": 12000,
+   "xp": 540
+  },
+  {
+   "title": "Сотки 5 облачных шёлков",
+   "icon": "bloom_item_cloud_silk",
+   "key": "craft.cloud_silk",
+   "target": 5,
+   "coins": 7000,
+   "xp": 540
+  },
+  {
+   "title": "Открой все острова",
+   "icon": "bloom_sign",
+   "key": "islands",
+   "target": 16,
+   "coins": 9000,
+   "xp": 600
+  },
+  {
+   "title": "Собери 3 небесных оберега",
+   "icon": "bloom_item_charm",
+   "key": "craft.charm",
+   "target": 3,
+   "coins": 12000,
+   "xp": 700
+  },
+  {
+   "title": "Сотки 15 облачных шёлков",
+   "icon": "bloom_item_cloud_silk",
+   "key": "craft.cloud_silk",
+   "target": 15,
+   "coins": 15000,
+   "xp": 800
   }
  ],
  "chest": {

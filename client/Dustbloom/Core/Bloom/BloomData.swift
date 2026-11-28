@@ -5,6 +5,7 @@ enum BItem: String, CaseIterable, Codable, Identifiable {
     case wood, stone, berry, cotton, flower, iron_ore, gold_ore, crystal, brick, iron_bar, gold_bar, cloth
     case sand, glass, fish, smoked_fish, mushroom, honey, jam, elixir, obsidian, stardust, lantern
     case plank, rope, pie, fish_pie, ring, crown
+    case ice, coral, pearl, old_coin, herb, fluff, sorbet, cloud_silk, necklace, charm
 
     var id: String { rawValue }
     var sprite: String { "bloom_item_" + rawValue }
@@ -40,6 +41,16 @@ enum BItem: String, CaseIterable, Codable, Identifiable {
         case .fish_pie: return tr("Рыбник")
         case .ring: return tr("Кольцо")
         case .crown: return tr("Корона")
+        case .ice: return tr("Лёд")
+        case .coral: return tr("Коралл")
+        case .pearl: return tr("Жемчуг")
+        case .old_coin: return tr("Древняя монета")
+        case .herb: return tr("Целебная трава")
+        case .fluff: return tr("Облачный пух")
+        case .sorbet: return tr("Ягодный сорбет")
+        case .cloud_silk: return tr("Облачный шёлк")
+        case .necklace: return tr("Жемчужное ожерелье")
+        case .charm: return tr("Небесный оберег")
         }
     }
 
@@ -57,17 +68,20 @@ struct Drop {
 enum GatherKind: String, CaseIterable, Codable {
     case tree, pine, rock, rock_iron, rock_gold, bush_berry, bush_cotton, crystal
     case dune, palm, pond, mushroom, hive, obsidian, starstone
+    case snowpine, iceberg, coral, clam, ruin, vine, cloudpuff, skytree
 
     var sprite: String { "bloom_" + rawValue }
     var hp: Int { BloomBalance.shared.gather[self]?.hp ?? 1 }
     var xp: Int { BloomBalance.shared.gather[self]?.xp ?? 1 }
     var drops: [Drop] { BloomBalance.shared.gather[self]?.drops ?? [] }
     /// Stone-like things spray chips, plants spray leaves.
-    var isStone: Bool { [.rock, .rock_iron, .rock_gold, .crystal, .dune, .obsidian, .starstone].contains(self) }
-    var isSoft: Bool { [.bush_berry, .bush_cotton, .mushroom, .pond, .hive].contains(self) }
+    var isStone: Bool { [.rock, .rock_iron, .rock_gold, .crystal, .dune, .obsidian, .starstone, .iceberg, .coral, .ruin].contains(self) }
+    var isSoft: Bool { [.bush_berry, .bush_cotton, .mushroom, .pond, .hive, .clam, .vine, .cloudpuff].contains(self) }
+    /// Soft things that stay still instead of swaying in the wind.
+    var isStill: Bool { self == .pond || self == .clam }
     /// Trees fall and leave a stump.
-    var isTree: Bool { self == .tree || self == .pine || self == .palm }
-    var stump: String { self == .pine ? "bloom_stump_pine" : self == .palm ? "bloom_stump_palm" : "bloom_stump" }
+    var isTree: Bool { [.tree, .pine, .palm, .snowpine, .skytree].contains(self) }
+    var stump: String { self == .pine || self == .snowpine ? "bloom_stump_pine" : self == .palm ? "bloom_stump_palm" : "bloom_stump" }
 }
 
 typealias Cost = [(BItem, Int)]
@@ -81,7 +95,7 @@ struct Recipe: Identifiable {
 
 enum BuildKind: String, CaseIterable, Codable, Identifiable {
     case furnace, market, anvil, loom, nursery, smokehouse, cauldron, observatory
-    case sawmill, bakery, jeweler
+    case sawmill, bakery, jeweler, altar
 
     var id: String { rawValue }
     var title: String {
@@ -97,6 +111,7 @@ enum BuildKind: String, CaseIterable, Codable, Identifiable {
         case .sawmill: return tr("Лесопилка")
         case .bakery: return tr("Пекарня")
         case .jeweler: return tr("Ювелир")
+        case .altar: return tr("Древний алтарь")
         }
     }
     var blurb: String {
@@ -112,13 +127,14 @@ enum BuildKind: String, CaseIterable, Codable, Identifiable {
         case .sawmill: return tr("Пилит доски и вьёт верёвки")
         case .bakery: return tr("Печёт пироги, их любят на рынке")
         case .jeweler: return tr("Делает кольца и короны, самые дорогие вещи")
+        case .altar: return tr("Собирает небесные обереги из древностей")
         }
     }
     var sprite: String { self == .furnace ? "bloom_furnace_0" : "bloom_" + rawValue }
     var cost: Cost { BloomBalance.shared.buildings[self]?.cost ?? [] }
     var unlockLevel: Int { BloomBalance.shared.buildings[self]?.level ?? 1 }
     var recipes: [Recipe] {
-        let order = ["brick", "iron_bar", "gold_bar", "glass", "cloth", "smoked_fish", "jam", "elixir", "lantern", "plank", "rope", "pie", "fish_pie", "ring", "crown"]
+        let order = ["brick", "iron_bar", "gold_bar", "glass", "cloth", "smoked_fish", "jam", "elixir", "lantern", "plank", "rope", "pie", "fish_pie", "ring", "crown", "sorbet", "cloud_silk", "necklace", "charm"]
         return order.compactMap { id in
             guard let r = BloomBalance.shared.recipes[id], r.at == rawValue, let out = BItem(rawValue: id) else { return nil }
             return Recipe(id: id, output: out, cost: r.cost, seconds: r.seconds)
@@ -134,7 +150,7 @@ struct PickTier {
 
 enum BloomContent {
     static let pickTitles = [tr("Деревянная кирка"), tr("Каменная кирка"), tr("Железная кирка"), tr("Золотая кирка"),
-                                     tr("Хрустальная кирка"), tr("Обсидиановая кирка")]
+                                     tr("Хрустальная кирка"), tr("Обсидиановая кирка"), tr("Звёздная кирка")]
     static let picks: [PickTier] = BloomBalance.shared.picks.enumerated().map { i, p in
         PickTier(title: i < pickTitles.count ? pickTitles[i] : tr("Кирка %@", i), damage: p.damage, cost: p.cost)
     }
@@ -151,6 +167,7 @@ enum BloomContent {
         10: tr("Открыт котёл"),
         12: tr("Открыт ювелир"),
         13: tr("Открыта обсерватория"),
+        16: tr("Открыт древний алтарь"),
     ]
 
     static func xpToNext(_ level: Int) -> Int {

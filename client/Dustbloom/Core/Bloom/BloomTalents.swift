@@ -88,6 +88,9 @@ enum BloomAlbum {
         AlbumPage(title: tr("Небо"), bonus: tr("Всё отрастает на 20% быстрее"), finds: [
             ("meteor", tr("Метеорит")), ("comet", tr("Хвост кометы")), ("moonstone", tr("Лунный камень")),
             ("feather", tr("Перо феникса")), ("crown", tr("Корона звездочёта"))]),
+        AlbumPage(title: tr("Диковины"), bonus: tr("+25% в домиках"), finds: [
+            ("amulet", tr("Амулет")), ("vase", tr("Древняя ваза")), ("mask", tr("Золотая маска")),
+            ("scroll", tr("Свиток")), ("snowflake", tr("Вечная снежинка"))]),
     ]
 
     /// Which page a gatherable can drop a find from.
@@ -98,6 +101,7 @@ enum BloomAlbum {
         case .rock_iron, .rock_gold, .crystal: return 2
         case .dune, .palm, .pond: return 3
         case .mushroom, .hive, .obsidian, .starstone: return 4
+        case .snowpine, .iceberg, .coral, .clam, .ruin, .vine, .cloudpuff, .skytree: return 5
         }
     }
 

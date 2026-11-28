@@ -672,9 +672,9 @@ final class BloomGame: ObservableObject {
         if s.jarTick % 25 == 0 { s.jar = min(BloomGame.jarCap, s.jar + 1) }
         let key: String
         switch k {
-        case .tree, .pine, .palm: key = "gather.tree"
-        case .rock, .rock_iron, .rock_gold, .crystal, .dune, .obsidian, .starstone: key = "gather.rock"
-        case .bush_berry, .bush_cotton, .mushroom, .hive: key = "gather.bush"
+        case .tree, .pine, .palm, .snowpine, .skytree: key = "gather.tree"
+        case .rock, .rock_iron, .rock_gold, .crystal, .dune, .obsidian, .starstone, .iceberg, .coral, .ruin: key = "gather.rock"
+        case .bush_berry, .bush_cotton, .mushroom, .hive, .clam, .vine, .cloudpuff: key = "gather.bush"
         case .pond: key = "gather.pond"
         }
         bump(key)
@@ -735,9 +735,13 @@ final class BloomGame: ObservableObject {
         if s.owned.contains(9) { pool += [.honey, .jam] }
         if s.owned.contains(10) { pool.append(.obsidian) }
         if s.owned.contains(11) { pool.append(.stardust) }
+        if s.owned.contains(12) { pool.append(.ice) }
+        if s.owned.contains(13) { pool += [.coral, .pearl] }
+        if s.owned.contains(14) { pool += [.herb, .old_coin] }
+        if s.owned.contains(15) { pool.append(.fluff) }
         var items: [(BItem, Int)] = []
         for i in pool.shuffled().prefix(3) {
-            let n = [.crystal, .gold_ore, .iron_bar, .glass, .jam, .obsidian, .stardust].contains(i) ? Int.random(in: 1...2) : Int.random(in: 3...6)
+            let n = [.crystal, .gold_ore, .iron_bar, .glass, .jam, .obsidian, .stardust, .ice, .coral, .pearl, .herb, .old_coin, .fluff].contains(i) ? Int.random(in: 1...2) : Int.random(in: 3...6)
             items.append((i, n))
         }
         gainXP(6 + tier * 2)

@@ -41,6 +41,7 @@ extension BloomGame {
         let secs = min(hutCapSeconds(h.level), max(0, Date().timeIntervalSince(h.since)))
         var picks = secs / hutInterval(h.level)
         if passActive { picks *= 1 + BloomBalance.shared.huts.passBonus }
+        if pageDone(5) { picks *= 1.25 }
         let spawn = self.island(island).spawn
         let total = Double(spawn.values.reduce(0, +))
         guard total > 0 else { return [] }

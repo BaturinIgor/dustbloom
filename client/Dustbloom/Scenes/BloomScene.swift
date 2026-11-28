@@ -511,7 +511,7 @@ final class BloomScene: SKScene {
         world.addChild(sh)
         world.addChild(n)
         res[c] = Res(kind: k, cell: c, island: island, node: n, shadow: sh)
-        if k.isTree || (k.isSoft && k != .pond) {
+        if k.isTree || (k.isSoft && !k.isStill) {
             sway(n, phase: CGFloat.random(in: 0...(2 * .pi)), amp: k.isSoft ? 0.03 : 0.022, period: CGFloat.random(in: 2.8...3.8))
         }
         if delay >= 0 { pop(n, delay: delay); pop(sh, delay: delay) }
@@ -1018,6 +1018,9 @@ final class BloomScene: SKScene {
         case 6: rate = 0.07
         case 7, 8, 9, 10: rate = 0.3
         case 11: rate = 0.18
+        case 12: rate = 0.09
+        case 13, 14: rate = 0.32
+        case 15: rate = 0.45
         default: return
         }
         ambientTimer += dt
@@ -1056,6 +1059,18 @@ final class BloomScene: SKScene {
                 ambient("bloom_fx_star", at: p, alpha: 1, life: 1.6, fadeIn: 0.5, move: .moveBy(x: 0, y: 2, duration: 1.6),
                         wobble: 0, pulse: true, small: true)
             }
+        case 12:  // snow drifts down and a little sideways
+            ambient("bloom_fx_snow", at: CGPoint(x: p.x, y: c.y + hh), alpha: 0.95, life: 5, fadeIn: 0.3,
+                    move: .moveBy(x: CGFloat.random(in: -24...8), y: -hh * 2, duration: 5), wobble: 5, small: true)
+        case 13:  // bubbles rise from the tide pools
+            ambient("bloom_fx_bubble", at: p, alpha: 0.9, life: 3, fadeIn: 0.4,
+                    move: .moveBy(x: CGFloat.random(in: -4...4), y: 22, duration: 3), wobble: 2, small: true)
+        case 14:  // golden dust motes hang in the old air
+            ambient("bloom_fx_mote", at: p, alpha: 0.9, life: 4.5, fadeIn: 1,
+                    move: .moveBy(x: CGFloat.random(in: -10...10), y: CGFloat.random(in: -4...8), duration: 4.5), wobble: 3, pulse: true)
+        case 15:  // little wisps of cloud float past
+            ambient("bloom_fx_wisp", at: CGPoint(x: c.x + hw, y: p.y), alpha: 0.75, life: 7, fadeIn: 0.8,
+                    move: .moveBy(x: -hw * 2 - 20, y: CGFloat.random(in: -6...6), duration: 7), wobble: 2)
         default: break
         }
     }
@@ -2426,7 +2441,9 @@ final class BloomScene: SKScene {
         switch id {
         case 2, 4, 5: return "beetle"
         case 7, 8, 9: return "toad"
-        case 10, 11: return "bat"
+        case 10, 11, 15: return "bat"
+        case 12, 14: return "beetle"
+        case 13: return "toad"
         default: return "slime"
         }
     }
@@ -3822,7 +3839,7 @@ final class BloomScene: SKScene {
     private func guideTarget() -> CGPoint? {
         guard let g = game.goal, !game.goalDone else { return nil }
         let kinds: [GatherKind]
-        if g.key == "gather.tree" { kinds = [.tree, .pine, .palm] }
+        if g.key == "gather.tree" { kinds = [.tree, .pine, .palm, .snowpine, .skytree] }
         else if g.key == "gather.rock" { kinds = [.rock, .rock_iron, .rock_gold] }
         else if g.key.hasPrefix("item."), let it = BItem(rawValue: String(g.key.dropFirst(5))) {
             kinds = GatherKind.allCases.filter { $0.drops.contains { $0.item == it } }

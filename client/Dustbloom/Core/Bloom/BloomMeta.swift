@@ -57,6 +57,10 @@ enum BloomMeta {
         DailyKind(key: "item.honey", title: "Собери %@ мёда", icon: "bloom_item_honey", base: 5, needs: { $0.owned.contains(9) }),
         DailyKind(key: "craft.jam", title: "Свари %@ варенья", icon: "bloom_item_jam", base: 2, needs: { $0.isBuilt(.cauldron) }),
         DailyKind(key: "item.stardust", title: "Добудь %@ звёздной пыли", icon: "bloom_item_stardust", base: 4, needs: { $0.owned.contains(11) }),
+        DailyKind(key: "item.ice", title: "Наколи %@ льда", icon: "bloom_item_ice", base: 6, needs: { $0.owned.contains(12) }),
+        DailyKind(key: "item.pearl", title: "Найди %@ жемчужин", icon: "bloom_item_pearl", base: 3, needs: { $0.owned.contains(13) }),
+        DailyKind(key: "item.old_coin", title: "Откопай %@ древних монет", icon: "bloom_item_old_coin", base: 3, needs: { $0.owned.contains(14) }),
+        DailyKind(key: "item.fluff", title: "Собери %@ облачного пуха", icon: "bloom_item_fluff", base: 5, needs: { $0.owned.contains(15) }),
     ]
 
     static let login: [LoginReward] = [
@@ -204,7 +208,7 @@ extension BloomGame {
         let scale = 1 + 0.35 * Double(max(0, s.owned.count - 1))
         s.dailies = kinds.map { k in
             let t = max(1, Int((Double(k.base) * scale).rounded()))
-            let flat = ["chest", "finds", "item.sand", "craft.glass", "gather.pond", "item.mushroom", "item.honey", "craft.jam", "item.stardust"]
+            let flat = ["chest", "finds", "item.sand", "craft.glass", "gather.pond", "item.mushroom", "item.honey", "craft.jam", "item.stardust", "item.ice", "item.pearl", "item.old_coin", "item.fluff"]
             return DailyQuest(key: k.key, target: flat.contains(k.key) ? k.base : t, base: s.life[k.key] ?? 0)
         }
         s.dailyDate = today

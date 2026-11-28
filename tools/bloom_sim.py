@@ -24,7 +24,7 @@ HELPER_WALK = 1.6      # helper walk overhead per node
 SESSION = 15 * 60      # a typical play session (for ad cooldowns)
 SESSION_PLAY = 40 * 60 # garden huts: play this long, then be away OFFLINE_GAP (cap applies)
 OFFLINE_GAP = 7 * 3600
-STONES = {"rock", "rock_iron", "rock_gold", "crystal", "dune", "obsidian", "starstone"}
+STONES = {"rock", "rock_iron", "rock_gold", "crystal", "dune", "obsidian", "starstone", "iceberg", "coral", "ruin"}
 ISLAND_ITEMS = {1: "cotton", 2: "iron_ore", 4: "gold_ore", 5: "crystal"}
 
 # What the bots learn first: the talents a real player would pick for speed.
@@ -272,10 +272,11 @@ class Sim:
         if 4 in self.owned: pool += ["gold_ore", "iron_bar"]
         if 5 in self.owned: pool.append("crystal")
         for isl, its in ((6, ["sand", "glass"]), (7, ["fish"]), (8, ["mushroom"]), (9, ["honey", "jam"]),
-                         (10, ["obsidian"]), (11, ["stardust"])):
+                         (10, ["obsidian"]), (11, ["stardust"]), (12, ["ice"]), (13, ["coral", "pearl"]),
+                         (14, ["herb", "old_coin"]), (15, ["fluff"])):
             if isl in self.owned: pool += its
         for i in self.rng.sample(pool, 3):
-            n = self.rng.randint(1, 2) if i in ("crystal", "gold_ore", "iron_bar", "glass", "jam", "obsidian", "stardust") else self.rng.randint(3, 6)
+            n = self.rng.randint(1, 2) if i in ("crystal", "gold_ore", "iron_bar", "glass", "jam", "obsidian", "stardust", "ice", "coral", "pearl", "herb", "old_coin", "fluff") else self.rng.randint(3, 6)
             self.add(i, n)
 
     # ---------- what does the bot want ----------
@@ -343,7 +344,8 @@ class Sim:
         d = BAL["gather"][k]
         self.nodes[isl][k] -= 1
         gk = {"pine": "tree", "palm": "tree", "rock_iron": "rock", "rock_gold": "rock", "crystal": "rock",
-              "dune": "rock", "obsidian": "rock", "starstone": "rock",
+              "dune": "rock", "obsidian": "rock", "starstone": "rock", "iceberg": "rock", "coral": "rock", "ruin": "rock",
+              "snowpine": "tree", "skytree": "tree", "clam": "bush", "vine": "bush", "cloudpuff": "bush",
               "bush_berry": "bush", "bush_cotton": "bush", "mushroom": "bush", "hive": "bush"}.get(k, k)  # same groups as BloomGame.gathered
         self.stats["gather." + gk] = self.stats.get("gather." + gk, 0) + 1
         g = 2 if self.golden else 1
@@ -565,7 +567,7 @@ def main():
         lv = {L: med([r["levels"][L] for r in res if L in r["levels"]]) for L in (5, 10, 15, 20)}
         rows.append((p, med([r["total"] for r in res]), isl, lv, med([r["level"] for r in res]),
                      sum(r["done"] for r in res)))
-    shown = [3, 5, 6, 8, 10, 11]
+    shown = [3, 6, 10, 11, 12, 13, 14, 15]
     head = "| Игрок | Пройти всё | " + " | ".join(f"Остров {i + 1}" for i in shown) + " | Ур. 5 | Ур. 10 | Ур. 15 | Финальный ур. |"
     out = [head, "|" + "---|" * (len(shown) + 6)]
     for p, tot, isl, lv, L, ok in rows:

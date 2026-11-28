@@ -1071,35 +1071,41 @@ def content2():
 # World map, one char per 16 px tile, top row = north. Digits are islands,
 # '|' and '=' are bridge spots (one water tile between two islands).
 MAP = """
-......1111111.................................
-....111111111.....5555.....7777777............
-...1111111111...5555555...777777777...........
-...11111111111=555555555=77777777777..........
-....1111111111..55555555..777777777...........
-.....11111111....555555....7777777............
-.......|..........|...........................
-......00000.......222................aaaaa....
-......0000000...22222...6666666....aaaaaaaaa..
-..4...0000000...222222.666666666...aaaaaaaaa..
-.444..0000000=2222222..6666666666=aaaaaaaaaaa.
-44444=0000000...222222.666666666...aaaaaaaaa..
-44444.0000000...222222=66666666....aaaaaaaaa..
-.4444.00000000..222222...............aaaaa....
-..444..000000...22222..................|......
-...44...0000.....222...................b......
-........|..........................bbbbbbbbb..
-.....33333333.....................bbbbbbbbbbb.
-...333333333333...................bbbbbbbbbbb.
-...3333333333333...................bbbbbbbbb..
-....33333333333...............................
-......333333..................................
-........|.....................................
-.......88888......9999999.....................
-.....888888888...999999999....................
-....88888888888=99999999999...................
-.....888888888...999999999....................
-.......88888......9999999.....................
-..............................................
+.....ccccccc..............................................
+...ccccccccccc............................................
+..ccccccccccccc...........................................
+...ccccccccccc............................................
+.....ccccccc..............................................
+.........|................................................
+......1111111.............................................
+....111111111.....5555.....7777777.....ddddddd............
+...1111111111...5555555...777777777...ddddddddd...........
+...11111111111=555555555=77777777777=ddddddddddd..........
+....1111111111..55555555..777777777...ddddddddd...........
+.....11111111....555555....7777777.....ddddddd............
+.......|..........|.......................................
+......00000.......222................aaaaa................
+......0000000...22222...6666666....aaaaaaaaa..............
+..4...0000000...222222.666666666...aaaaaaaaa..............
+.444..0000000=2222222..6666666666=aaaaaaaaaaa.............
+44444=0000000...222222.666666666...aaaaaaaaa..............
+44444.0000000...222222=66666666....aaaaaaaaa..............
+.4444.00000000..222222...............aaaaa................
+..444..000000...22222..................|..................
+...44...0000.....222...................b.......eeeeeeeee..
+........|..........................bbbbbbbbb..eeeeeeeeeee.
+.....33333333.....................bbbbbbbbbbb=eeeeeeeeeee.
+...333333333333...................bbbbbbbbbbb.eeeeeeeeeee.
+...3333333333333...................bbbbbbbbb...eeeeeeeee..
+....33333333333...........................................
+......333333..............................................
+........|.................................................
+.......88888......9999999.....fffffff.....................
+.....888888888...999999999...fffffffff....................
+....88888888888=99999999999=fffffffffff...................
+.....888888888...999999999...fffffffff....................
+.......88888......9999999.....fffffff.....................
+..........................................................
 """
 
 ISLANDS = [
@@ -1127,6 +1133,14 @@ ISLANDS = [
          spawn={'obsidian': 5, 'rock_gold': 3, 'rock_iron': 3, 'crystal': 1}, cap=15),
     dict(id=11, name='Звёздный пик', price=5500,
          spawn={'starstone': 4, 'crystal': 3, 'obsidian': 2, 'pine': 2}, cap=13),
+    dict(id=12, name='Морозная тундра', price=7800,
+         spawn={'snowpine': 5, 'iceberg': 4, 'rock_iron': 2}, cap=15),
+    dict(id=13, name='Коралловый риф', price=10500,
+         spawn={'coral': 4, 'clam': 4, 'palm': 2, 'pond': 1}, cap=14),
+    dict(id=14, name='Древние руины', price=14500,
+         spawn={'ruin': 5, 'vine': 4, 'rock_gold': 2}, cap=15),
+    dict(id=15, name='Облачный сад', price=20000,
+         spawn={'cloudpuff': 5, 'skytree': 4, 'starstone': 1}, cap=14),
 ]
 # per-island grass tint so every island reads differently
 TINTS = {
@@ -1144,10 +1158,18 @@ TINTS = {
              d0='#2a1e26', d1='#40303a', d2='#5a404a', d3='#7a5560'),
     11: dict(g0='#4a4a96', g1='#6464b8', g1b='#6a6abd', g2='#8484d0', g3='#c0c0f4', gline='#28285e',
              d0='#2a2a5e', d1='#3e3e80', d2='#5656a0', d3='#7a7ac4'),
+    12: dict(g0='#9ab8d0', g1='#d4e6f2', g1b='#dcebf5', g2='#eaf4fa', g3='#ffffff', gline='#5a7a98',
+             d0='#4a6480', d1='#6a88a8', d2='#8cacc8', d3='#b8d4ea'),
+    13: dict(g0='#d0a860', g1='#f4d898', g1b='#f6dc9e', g2='#fbe8b8', g3='#fff6dc', gline='#8a6a3a',
+             d0='#2a7a8a', d1='#3a9aaa', d2='#5abcc8', d3='#8adce0'),
+    14: dict(g0='#6a7a4a', g1='#8a9a62', g1b='#909f68', g2='#a2b078', g3='#ccd6a2', gline='#3e4a2a',
+             d0='#5a4a3a', d1='#7a6650', d2='#9a8468', d3='#bca484'),
+    15: dict(g0='#c8b4e8', g1='#e8dcfa', g1b='#ece2fb', g2='#f6f0fe', g3='#ffffff', gline='#8a74b8',
+             d0='#9a8ac8', d1='#b4a6dc', d2='#cec4ec', d3='#e6e0f8'),
 }
 
 
-ISLE_CH = '0123456789ab'
+ISLE_CH = '0123456789abcdef'
 
 
 def _parse():
@@ -1253,6 +1275,54 @@ def biome_decor(iid, cv, rnd, inner, mask):
         for _ in range(n // 160):
             x, y = rnd.choice(inner)
             cv.put(x, y, '#a0e0ff'); cv.put(x, y - 1, '#e0f6ff'); cv.put(x + 1, y, '#6ab8e8')
+
+
+def biome_decor2(iid, cv, rnd, inner, mask):
+    n = len(inner)
+    if iid == 12:     # tundra: snow drifts, blue ice cracks, frozen tufts
+        for _ in range(n // 120):
+            x, y = rnd.choice(inner)
+            for k in range(5):
+                x += rnd.choice((-1, 1)); y += rnd.choice((0, 1))
+                if (x, y) in mask:
+                    cv.put(x, y, '#a8d0ec')
+        for _ in range(n // 90):
+            x, y = rnd.choice(inner)
+            cv.put(x, y, '#7a9ab4'); cv.put(x + 1, y - 1, '#9ab8d0')
+        for _ in range(n // 200):
+            x, y = rnd.choice(inner)
+            cv.put(x, y, '#ffffff'); cv.put(x - 1, y, '#e0f0ff'); cv.put(x + 1, y, '#e0f0ff'); cv.put(x, y - 1, '#e0f0ff')
+    elif iid == 13:   # reef shore: shells, tide pools, little starfish
+        for _ in range(n // 240):
+            x, y = rnd.choice(inner)
+            for a in range(-3, 4):
+                for b in range(-1, 2):
+                    if abs(a) + abs(b) * 2 <= 3 and (x + a, y + b) in mask:
+                        cv.put(x + a, y + b, '#6ad4e0' if b < 1 else '#3aaabc')
+        for _ in range(n // 150):
+            x, y = rnd.choice(inner)
+            cv.put(x, y, '#ff8a9a'); cv.put(x + 1, y, '#ffc9d8'); cv.put(x, y + 1, '#e8394f')
+        for _ in range(n // 200):
+            x, y = rnd.choice(inner)
+            cv.put(x, y, '#ff9f5a'); cv.put(x - 1, y, '#ff9f5a'); cv.put(x + 1, y, '#ff9f5a'); cv.put(x, y - 1, '#ffd0a0')
+    elif iid == 14:   # ruins: worn flagstones, moss, fallen bricks
+        for _ in range(n // 110):
+            x, y = rnd.choice(inner)
+            for a in range(4):
+                for b in range(3):
+                    if (x + a, y + b) in mask:
+                        cv.put(x + a, y + b, '#b8ae94' if (a + b) % 3 else '#9a9078')
+            cv.put(x, y, '#d6ceb2')
+        for _ in range(n // 90):
+            x, y = rnd.choice(inner)
+            cv.put(x, y, '#4a6a2a'); cv.put(x + 1, y, '#5a7a34')
+    elif iid == 15:   # cloud garden: puffy tufts and tiny sky flowers
+        for _ in range(n // 70):
+            x, y = rnd.choice(inner)
+            cv.put(x, y, '#ffffff'); cv.put(x + 1, y, '#ffffff'); cv.put(x, y + 1, '#dcd0f4')
+        for _ in range(n // 60):
+            x, y = rnd.choice(inner)
+            cv.put(x, y, rnd.choice(('#ffd0f0', '#bfe8ff', '#fff2a0'))); cv.put(x, y + 1, '#b4a6dc')
 
 
 def island_texture(isl, dust):
@@ -1380,6 +1450,7 @@ def island_texture(isl, dust):
             cv.put(x, y, 'ud0'); cv.put(x + 1, y - 1, 'ud0'); cv.put(x - 1, y - 1, 'ud0')
     if not dust:
         biome_decor(isl['id'], cv, rnd, inner, mask)
+        biome_decor2(isl['id'], cv, rnd, inner, mask)
     # world position of the image's bottom-left corner (y up)
     wx = minx * T - pad
     wy = miny * T - pad - CLIFF - 2
@@ -1857,6 +1928,7 @@ def folk():
     content3()
     league_badges()
     flame_icon()
+    content4()
 
 
 # ---------------------------------------------------------------- automation: garden huts (plot + 3 levels), teleport stones
@@ -2032,6 +2104,257 @@ def flame_icon():
     cv.disc(7, 12, 2.2, 2.4, 'fire2'); cv.put(6, 11, 'white')
     cv.outline('ink')
     sprite('bloom_ui_flame', cv)
+
+# ---------------------------------------------------------------- stage 7c: tundra, reef, ruins, cloud garden
+C.update(
+    ice="#bfe8ff", ice_l="#ffffff", ice_d="#6ab0e0", snow="#f4faff", snow_d="#c8dcec",
+    coral="#ff7a8a", coral_l="#ffb8c0", coral_d="#c84a5a", shell="#fff0e0", shell_d="#e8c8a8",
+    ruin="#b8ae94", ruin_l="#d6ceb2", ruin_d="#7a7060", moss="#5a8a3a", moss_l="#8ab85a",
+    fluff="#ffffff", fluff_d="#dcd0f4", fluff_dd="#b4a6dc", sky="#bfe8ff", lilac="#c8a4ff",
+    herb="#4cbf55", herb_l="#9ae07a",
+)
+
+
+def snowpine():
+    cv = Canvas(20, 30)
+    x, y = 10, 30 - BASE - 1
+    cv.rect(x - 1, y - 5, x + 1, y, 't1'); cv.rect(x + 1, y - 5, x + 1, y, 't0')
+    for i, (w, yy) in enumerate(((8, -6), (6.5, -11), (5, -16), (3.2, -21))):
+        for dx in range(-int(w), int(w) + 1):
+            for dy in range(0, 6):
+                if abs(dx) <= w - dy * w / 6:
+                    cv.put(x + dx, y + yy - dy, 'p1' if dx > 1 else 'p2')
+        # snow on each tier
+        for dx in range(-int(w) + 1, int(w)):
+            if abs(dx) <= w - 4 * w / 6 + 1:
+                cv.put(x + dx, y + yy - 4, 'snow')
+        cv.rect(x - int(w) + 1, y + yy, x + int(w) - 1, y + yy, 'snow_d')
+    cv.put(x, y - 27, 'snow'); cv.put(x, y - 26, 'snow')
+    cv.outline('p0')
+    sprite('bloom_snowpine', cv)
+
+
+def iceberg():
+    cv = Canvas(18, 18)
+    x, y = 9, 18 - BASE - 1
+    for dy in range(12):
+        w = 7 - dy * 0.45
+        for dx in range(-int(w), int(w) + 1):
+            c = 'ice_d' if dx > w * 0.35 else ('ice' if dx > -w * 0.4 else 'ice_l')
+            cv.put(x + dx, y - dy, c)
+    cv.rect(x - 2, y - 13, x, y - 12, 'ice'); cv.put(x - 1, y - 14, 'ice_l')
+    cv.put(x - 3, y - 6, 'white'); cv.put(x - 2, y - 7, 'white'); cv.put(x + 2, y - 3, 'ice_l')
+    cv.rect(x - 7, y, x + 7, y, 'snow_d')
+    cv.outline('#3a6a98')
+    sprite('bloom_iceberg', cv)
+
+
+def coral_node():
+    cv = Canvas(18, 18)
+    x, y = 9, 18 - BASE - 1
+    cv.disc(x, y - 1, 6, 1.6, 'shell_d')
+    for (ox, h, c, cl) in ((-4, 8, 'coral', 'coral_l'), (0, 12, 'coral_d', 'coral'), (4, 9, 'coral', 'coral_l')):
+        cv.rect(x + ox, y - h, x + ox + 1, y - 1, c)
+        cv.put(x + ox, y - h, cl)
+        cv.rect(x + ox - 2, y - h + 3, x + ox - 1, y - h + 3, c); cv.put(x + ox - 2, y - h + 2, cl)
+        cv.rect(x + ox + 2, y - h + 5, x + ox + 3, y - h + 5, c); cv.put(x + ox + 3, y - h + 4, cl)
+    cv.put(x - 6, y - 3, 'gem_l'); cv.put(x + 6, y - 5, 'gem_l')
+    cv.outline('#8a2a3a')
+    sprite('bloom_coral', cv)
+
+
+def clam():
+    cv = Canvas(16, 16)
+    x, y = 8, 16 - BASE - 1
+    # bottom shell
+    cv.disc(x, y - 3, 6.5, 3, 'shell_d'); cv.disc(x, y - 3.5, 5.6, 2.2, 'shell')
+    # top shell, opened and tilted back
+    cv.disc(x, y - 10, 6.4, 3.4, 'shell'); cv.disc(x, y - 9, 6.4, 2, 'shell_d')
+    for k in (-4, -2, 0, 2, 4):
+        cv.put(x + k, y - 12, 'cream_d'); cv.put(x + k, y - 11, 'cream_d')
+    cv.rect(x - 1, y - 8, x + 1, y - 6, 'shell_d')
+    # pearl inside
+    cv.disc(x, y - 5, 2, 1.8, 'white'); cv.put(x - 1, y - 6, 'gem_l'); cv.put(x + 1, y - 4, 'r2')
+    cv.outline('#8a5a3a')
+    sprite('bloom_clam', cv)
+
+
+def ruin():
+    cv = Canvas(16, 24)
+    x, y = 8, 24 - BASE - 1
+    cv.rect(x - 6, y - 2, x + 6, y, 'ruin_d'); cv.rect(x - 6, y - 2, x + 6, y - 2, 'ruin')
+    cv.rect(x - 4, y - 15, x + 3, y - 3, 'ruin'); cv.rect(x - 4, y - 15, x - 3, y - 3, 'ruin_l'); cv.rect(x + 2, y - 15, x + 3, y - 3, 'ruin_d')
+    for k in range(-2, 2, 2):
+        cv.rect(x + k, y - 14, x + k, y - 4, 'ruin_d')
+    cv.rect(x - 5, y - 17, x + 4, y - 16, 'ruin_l'); cv.rect(x - 5, y - 16, x + 4, y - 16, 'ruin')
+    cv.rect(x + 1, y - 19, x + 4, y - 18, 'ruin')   # broken top
+    cv.put(x - 4, y - 10, 'moss'); cv.put(x - 4, y - 9, 'moss_l'); cv.put(x - 3, y - 6, 'moss'); cv.put(x + 3, y - 12, 'moss')
+    cv.put(x, y - 9, 'gold'); cv.put(x - 1, y - 9, 'gold_d')   # glint of an old coin
+    cv.outline('ink')
+    sprite('bloom_ruin', cv)
+
+
+def vine():
+    cv = Canvas(16, 18)
+    x, y = 8, 18 - BASE - 1
+    # a toppled stone block overgrown with flowering ivy
+    cv.rect(x - 6, y - 7, x + 5, y, 'ruin'); cv.rect(x - 6, y - 7, x + 5, y - 7, 'ruin_l'); cv.rect(x + 4, y - 6, x + 5, y, 'ruin_d')
+    cv.rect(x - 6, y - 3, x + 5, y - 3, 'ruin_d')
+    for (a, top, ln) in ((-5, -10, 9), (-2, -12, 10), (1, -11, 8), (4, -9, 6)):
+        for k in range(ln):
+            cv.put(x + a + (k // 3) % 2, y + top + k, 'l1' if k % 2 else 'herb')
+        cv.disc(x + a, y + top, 1.6, 1.4, 'herb'); cv.put(x + a, y + top - 1, 'herb_l')
+    for (a, b) in ((-3, -9), (3, -12), (0, -6), (-5, -4)):
+        cv.put(x + a, y + b, 'herb_l'); cv.put(x + a + 1, y + b, 'herb')
+    cv.put(x - 1, y - 13, 'lilac'); cv.put(x + 3, y - 8, 'white'); cv.put(x - 4, y - 7, 'lilac')
+    cv.outline('ink')
+    sprite('bloom_vine', cv)
+
+
+def cloudpuff():
+    cv = Canvas(18, 14)
+    x, y = 9, 14 - BASE - 1
+    cv.disc(x, y - 4, 7.5, 3.6, 'fluff_dd')
+    cv.disc(x - 3, y - 6, 4, 3.2, 'fluff_d'); cv.disc(x + 3, y - 6, 4.2, 3.4, 'fluff_d'); cv.disc(x, y - 8, 3.8, 3.2, 'fluff_d')
+    cv.disc(x - 3, y - 7, 3, 2.4, 'fluff'); cv.disc(x + 2, y - 7, 3, 2.4, 'fluff'); cv.disc(x - 1, y - 9, 2.6, 2.2, 'fluff')
+    cv.put(x - 4, y - 9, 'white'); cv.put(x + 4, y - 4, 'sky')
+    cv.outline(C['fluff_dd'] if False else '#7a6aa8')
+    sprite('bloom_cloudpuff', cv)
+
+
+def skytree():
+    cv = Canvas(22, 32)
+    x, y = 11, 32 - BASE - 1
+    cv.rect(x - 1, y - 12, x + 1, y, 'ruin_l'); cv.rect(x + 1, y - 12, x + 1, y, 'ruin'); cv.put(x - 2, y, 'ruin_l'); cv.put(x + 2, y, 'ruin')
+    cv.put(x + 2, y - 8, 'ruin_l'); cv.put(x + 3, y - 9, 'ruin_l')
+    cv.disc(x, y - 19, 9, 7.6, 'lilac'); cv.disc(x - 1, y - 20, 7, 5.6, '#dcc4ff'); cv.disc(x - 3, y - 22, 4, 3, '#f0e4ff')
+    for p in ((-5, -24), (-4, -25), (-6, -23)):
+        cv.put(x + p[0], y + p[1], 'white')
+    for p in ((4, -15), (6, -19), (-6, -15), (2, -13)):
+        cv.put(x + p[0], y + p[1], '#9a74e0')
+    for p in ((3, -21), (-2, -16), (6, -23)):
+        cv.put(x + p[0], y + p[1], 'star'); cv.put(x + p[0], y + p[1] - 1, 'white')
+    cv.outline('#6a4aa8')
+    sprite('bloom_skytree', cv)
+
+
+def item4(name):
+    cv = Canvas(12, 12)
+    if name == 'ice':
+        cv.rect(2, 3, 9, 10, 'ice'); cv.rect(2, 3, 9, 3, 'ice_l'); cv.rect(8, 4, 9, 10, 'ice_d'); cv.put(3, 5, 'white'); cv.put(4, 4, 'white')
+    elif name == 'coral':
+        for (a, h) in ((3, 6), (6, 8), (9, 5)):
+            cv.rect(a, 10 - h, a, 10, 'coral'); cv.put(a, 10 - h, 'coral_l'); cv.put(a + 1, 10 - h + 2, 'coral_d')
+        cv.rect(2, 10, 10, 10, 'coral_d')
+    elif name == 'pearl':
+        cv.disc(6, 6.5, 4, 4, 'r3'); cv.disc(5, 5.5, 2, 2, 'white'); cv.put(8, 8, 'r2'); cv.put(7, 9, 'r2')
+    elif name == 'old_coin':
+        cv.disc(6, 6, 4.6, 4.6, 'gold_d'); cv.disc(6, 6, 3.6, 3.6, 'gold'); cv.rect(5, 4, 6, 8, 'gold_d'); cv.put(4, 4, 'gold_l')
+        cv.put(8, 8, 'moss')
+    elif name == 'herb':
+        cv.rect(6, 5, 6, 10, 'l1')
+        for (a, b) in ((3, 3), (8, 3), (4, 6), (8, 6), (6, 1)):
+            cv.disc(a, b, 1.8, 1.4, 'herb'); cv.put(a, b, 'herb_l')
+    elif name == 'fluff':
+        cv.disc(6, 7, 5, 3.2, 'fluff_d'); cv.disc(4, 5.5, 2.8, 2.4, 'fluff'); cv.disc(7.5, 5, 3, 2.6, 'fluff'); cv.put(4, 4, 'white')
+    elif name == 'sorbet':
+        cv.rect(3, 6, 8, 10, 'glass_d'); cv.rect(4, 6, 7, 9, 'glass')
+        cv.disc(5.5, 4.5, 3.2, 2.6, 'berry_l'); cv.disc(5, 4, 1.6, 1.2, 'white'); cv.put(8, 2, 'l3'); cv.put(8, 3, 'l2')
+    elif name == 'cloud_silk':
+        cv.rect(1, 3, 10, 9, 'lilac'); cv.rect(1, 3, 10, 4, '#dcc4ff'); cv.rect(1, 8, 10, 9, '#9a74e0')
+        for k in (2, 5, 8):
+            cv.put(k, 6, 'white')
+    elif name == 'necklace':
+        for k in range(-4, 5):
+            yy = 1 + int((16 - k * k) * 0.3)
+            cv.put(6 + k, yy, 'gold'); cv.put(6 + k, yy + 1, 'gold_d')
+        for k in (-3, 3):
+            cv.disc(6 + k + 0.5, 4.6, 1.2, 1.2, 'r3')
+        cv.disc(6, 8.4, 1.7, 1.7, 'white'); cv.put(6, 8, 'gem_l'); cv.put(7, 9, 'r2')
+    elif name == 'charm':
+        cv.rect(5, 0, 6, 2, 'gold_d')
+        for dy in range(9):
+            w = 1 + min(dy, 8 - dy) * 0.8
+            for dx in range(-int(w), int(w) + 1):
+                cv.put(6 + dx, 2 + dy, 'gem' if dx < 0 else 'gem_d')
+        cv.put(6, 6, 'star'); cv.put(5, 5, 'white'); cv.put(7, 6, 'star_d'); cv.put(6, 7, 'star_d')
+    cv.outline('ink')
+    sprite('bloom_item_' + name, cv)
+
+
+def altar():
+    cv = Canvas(22, 24)
+    x, y = 11, 24 - BASE - 1
+    cv.rect(x - 9, y - 2, x + 9, y, 'ruin_d'); cv.rect(x - 9, y - 2, x + 9, y - 2, 'ruin')
+    cv.rect(x - 7, y - 5, x + 7, y - 3, 'ruin'); cv.rect(x - 7, y - 5, x + 7, y - 5, 'ruin_l')
+    cv.rect(x - 4, y - 12, x + 4, y - 6, 'ruin'); cv.rect(x - 4, y - 12, x - 3, y - 6, 'ruin_l'); cv.rect(x + 3, y - 12, x + 4, y - 6, 'ruin_d')
+    cv.rect(x - 5, y - 13, x + 5, y - 13, 'ruin_l')
+    cv.disc(x, y - 9, 1.6, 1.6, 'gem'); cv.put(x - 1, y - 10, 'gem_l')
+    cv.disc(x, y - 17, 3, 3, 'star_d'); cv.disc(x, y - 17, 2, 2, 'star'); cv.put(x - 1, y - 18, 'white')
+    for (a, b) in ((-4, -20), (4, -19), (0, -22)):
+        cv.put(x + a, y + b, 'star')
+    cv.put(x - 7, y - 6, 'moss'); cv.put(x + 6, y - 4, 'moss'); cv.put(x + 7, y - 6, 'moss_l')
+    cv.outline('ink')
+    sprite('bloom_altar', cv)
+
+
+def pick3():
+    """Tier 6: star pickaxe, ice-blue with a glowing star."""
+    cv = Canvas(13, 14)
+    for k in range(10):
+        cv.put(6, 12 - k, 'lilac')
+    cv.put(6, 12, 'obs')
+    a, b = 'ice_d', 'ice_l'
+    cv.rect(2, 1, 10, 3, a); cv.rect(3, 1, 9, 1, b)
+    cv.put(1, 3, a); cv.put(1, 4, a); cv.put(11, 3, a); cv.put(11, 4, a); cv.put(0, 5, b); cv.put(12, 5, b)
+    cv.put(6, 2, 'star'); cv.put(5, 2, 'star_d'); cv.put(7, 2, 'star_d')
+    cv.outline('ink')
+    sprite('bloom_pick_6', cv)
+
+
+FINDS4 = ['amulet', 'vase', 'mask', 'scroll', 'snowflake']
+
+
+def find4(name):
+    cv = Canvas(12, 12)
+    if name == 'amulet':
+        cv.rect(5, 0, 6, 2, 'gold_d'); cv.disc(6, 6.5, 3.6, 3.6, 'gold'); cv.disc(6, 6.5, 2, 2, 'berry'); cv.put(5, 5, 'berry_l')
+    elif name == 'vase':
+        cv.rect(4, 1, 7, 2, 'brick_d'); cv.disc(6, 7, 4, 3.6, 'brick'); cv.rect(5, 3, 6, 4, 'brick')
+        cv.rect(2, 7, 9, 7, 'd3'); cv.put(4, 6, 'brick_l')
+    elif name == 'mask':
+        cv.disc(6, 6, 4.6, 5, 'gold'); cv.hole(4, 5, 1, 1); cv.hole(8, 5, 1, 1)
+        cv.rect(4, 8, 7, 8, 'gold_d'); cv.put(6, 2, 'gem'); cv.put(3, 3, 'gold_l')
+    elif name == 'scroll':
+        cv.rect(2, 3, 9, 8, 'canvas_w'); cv.rect(1, 2, 2, 9, 'd2'); cv.rect(9, 2, 10, 9, 'd2')
+        for yy in (4, 6):
+            cv.rect(4, yy, 7, yy, 'd1')
+    elif name == 'snowflake':
+        for d in range(-4, 5):
+            cv.put(6 + d, 6, 'ice_d'); cv.put(6, 6 + d, 'ice_d'); cv.put(6 + d // 1.4, 6 + d // 1.4, 'ice')
+        cv.put(6, 6, 'white'); cv.put(4, 2, 'ice_l'); cv.put(8, 2, 'ice_l')
+    cv.outline('ink')
+    sprite('bloom_find_' + name, cv)
+
+
+def fx4():
+    cv = Canvas(3, 3); cv.put(1, 0, 'white'); cv.put(0, 1, 'white'); cv.put(2, 1, 'white'); cv.put(1, 2, 'white'); cv.put(1, 1, 'ice')
+    sprite('bloom_fx_snow', cv)
+    cv = Canvas(4, 4); cv.disc(2, 2, 2, 2, 'water_l', 200); cv.hole(2, 2, 1.1, 1.1); cv.put(1, 1, 'white')
+    sprite('bloom_fx_bubble', cv)
+    cv = Canvas(2, 2); cv.put(0, 0, 'gold_l'); cv.put(1, 0, 'gold', 180); cv.put(0, 1, 'gold', 180)
+    sprite('bloom_fx_mote', cv)
+    cv = Canvas(7, 4); cv.disc(3.5, 2.4, 3.4, 1.6, 'white', 210); cv.disc(2.5, 1.6, 1.6, 1.2, 'white')
+    sprite('bloom_fx_wisp', cv)
+
+
+def content4():
+    snowpine(); iceberg(); coral_node(); clam(); ruin(); vine(); cloudpuff(); skytree()
+    for n in ('ice', 'coral', 'pearl', 'old_coin', 'herb', 'fluff', 'sorbet', 'cloud_silk', 'necklace', 'charm'):
+        item4(n)
+    altar(); pick3(); fx4()
+    for n in FINDS4:
+        find4(n)
 
 
 if __name__ == '__main__':
