@@ -17,7 +17,7 @@ RECURRING = {
     "bloom.lb.daily": {"submissionType": "BEST_SCORE", "recurrenceStartDate": "2026-12-01T00:00:00Z",
                        "recurrenceDuration": "P1D", "recurrenceRule": "FREQ=DAILY;INTERVAL=1"},
     "bloom.lb.weekly": {"submissionType": "MOST_RECENT_SCORE", "recurrenceStartDate": "2026-11-30T00:00:00Z",
-                        "recurrenceDuration": "P7D", "recurrenceRule": "FREQ=WEEKLY;INTERVAL=1"},
+                        "recurrenceDuration": "P7D", "recurrenceRule": "FREQ=DAILY;INTERVAL=7"},
 }
 
 # id -> (points, sprite for the badge). Order and ids follow BloomAchievements.all.
@@ -91,9 +91,9 @@ def main():
             print("leaderboard exists", vid); continue
         rec = dict(RECURRING.get(vid, {}))
         # Apple's docs don't pin the duration format; try the spellings in turn
-        durs = [rec.pop("recurrenceDuration")] + ["PT24H" if "DAILY" in rec["recurrenceRule"] else "PT168H",
-                                                   "P1DT0H" if "DAILY" in rec["recurrenceRule"] else "P7DT0H",
-                                                   "PT86400S" if "DAILY" in rec["recurrenceRule"] else "PT604800S"] if rec else [None]
+        durs = [rec.pop("recurrenceDuration")] + ["PT24H" if vid.endswith("daily") else "PT168H",
+                                                   "P1DT0H" if vid.endswith("daily") else "P7DT0H",
+                                                   "PT86400S" if vid.endswith("daily") else "PT604800S"] if rec else [None]
         lid = None
         for dur in durs:
             attrs = {"referenceName": vid.split(".")[-1].title(), "vendorIdentifier": vid, "defaultFormatter": "INTEGER",
