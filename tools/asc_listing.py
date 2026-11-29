@@ -21,10 +21,9 @@ import listing  # noqa: E402
 
 VERSION = "1.0.0"
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
-REVIEW_NOTES = ("No login needed. The shop is the shop button in the right column of the HUD. "
-                "Purchases: Founder Pack, Starter Pack and Nursery Slot (non-consumable), Bloom Pass "
-                "(28-day non-renewing), Event Pass, Dew Jar and dew packs (consumables). "
-                "\"Restore purchases\" is at the bottom of the shop. The game plays offline.")
+with open(os.path.join(ROOT, "store", "review", "review-notes.txt"), encoding="utf-8") as _f:
+    REVIEW_NOTES = _f.read().strip()
+assert len(REVIEW_NOTES) <= 4000, "App Review notes: 4000 characters at most"
 
 
 def soft(c, method, path, body=None):

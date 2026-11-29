@@ -1543,7 +1543,7 @@ struct MenuView: View {
     @State private var hapticsOn = Haptics.enabled
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 7) {
             if game.carnivalUnlocked { carnivalBanner }
             LazyVGrid(columns: [GridItem(.fixed(156), spacing: 10), GridItem(.fixed(156), spacing: 10)], spacing: 10) {
                 tile("bloom_ui_book", tr("Альбом находок")) { game.panel = .album }
@@ -1565,6 +1565,7 @@ struct MenuView: View {
                 }
                 toggle("📳", tr("Вибрация"), hapticsOn) { hapticsOn.toggle(); Haptics.enabled = hapticsOn }
             }
+            PrivacyLinks()
         }
         .frame(width: 322)
     }
@@ -2356,6 +2357,26 @@ struct MasteryView: View {
     }
 }
 
+/// Privacy policy (App Review 5.1.1) and, where GDPR applies, Google's consent choices.
+struct PrivacyLinks: View {
+    static let policy = URL(string: "https://github.com/BaturinIgor/dustbloom/blob/main/PRIVACY.md")!
+    var body: some View {
+        HStack(spacing: 8) {
+            Link(destination: Self.policy) { label(tr("Политика конфиденциальности")) }
+            if RewardedAds.privacyOptionsRequired {
+                Button { RewardedAds.showPrivacyOptions() } label: { label(tr("Настройки рекламы")) }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func label(_ text: String) -> some View {
+        OutlinedText(text: text, size: 12, color: BUI.muted, fixed: false)
+            .frame(maxWidth: .infinity, minHeight: 26)
+            .contentShape(Rectangle())
+    }
+}
+
 // MARK: - neighbours (BloomFriends.swift)
 
 struct FriendsView: View {
@@ -2368,11 +2389,11 @@ struct FriendsView: View {
         }
         if friends.loading && friends.neighbors.isEmpty {
             OutlinedText(text: tr("Ищем соседей…"), size: 14).padding(20)
-        } else if friends.neighbors.isEmpty {
+        } else if friends.visible.isEmpty {
             OutlinedText(text: friends.failed ? tr("Соседи появятся, когда ты войдёшь в iCloud") : tr("Пока никого рядом. Загляни позже!"),
                          size: 13, color: BUI.muted, fixed: false, lines: 2).padding(16)
         }
-        ForEach(friends.neighbors) { n in
+        ForEach(friends.visible) { n in
             Card {
                 VStack(spacing: 8) {
                     HStack(spacing: 10) {
@@ -2403,13 +2424,29 @@ struct FriendsView: View {
                         .buttonStyle(BloomButtonStyle(color: friends.gifted(n) ? BUI.panel : BUI.green, edge: friends.gifted(n) ? BUI.ink : BUI.greenEdge))
                         .disabled(friends.gifted(n) || friends.giftsLeft <= 0)
                     }
+                    HStack(spacing: 8) {
+                        small(tr("Пожаловаться")) { friends.report(n, game) }
+                        small(tr("Скрыть")) { friends.hide(n, game) }
+                    }
                 }
             }
+        }
+        if !friends.hidden.isEmpty {
+            small(tr("Показать скрытых: %@", friends.hidden.count)) { friends.unhideAll() }
         }
         if friends.myLikes > 0 {
             OutlinedText(text: tr("Твой остров лайкнули %@ раз", friends.myLikes), size: 12, color: BUI.gold)
         }
         Color.clear.frame(height: 1).onAppear { BloomFriends.shared.publish(game); BloomFriends.shared.load(game) }
+    }
+
+    private func small(_ text: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            OutlinedText(text: text, size: 12, color: BUI.muted, fixed: false)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func counter(_ icon: String, _ text: String) -> some View {

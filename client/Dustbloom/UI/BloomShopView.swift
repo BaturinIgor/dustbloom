@@ -53,6 +53,7 @@ struct ShopView: View {
             }
             .buttonStyle(.plain)
             .padding(.top, 4)
+            PrivacyLinks()
         }
         .frame(width: 322)
     }

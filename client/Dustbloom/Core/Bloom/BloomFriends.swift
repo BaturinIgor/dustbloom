@@ -56,6 +56,39 @@ final class BloomFriends: ObservableObject {
     var likesLeft: Int { Self.likesPerDay - used("likes").count }
     var giftsLeft: Int { Self.giftsPerDay - used("gifts").count }
 
+    // MARK: - hide and report (App Review 1.2: nicknames come from other players)
+
+    @Published private(set) var hidden: [String] = UserDefaults.standard.stringArray(forKey: "dustbloom.hidden") ?? []
+    var visible: [Neighbor] { neighbors.filter { !hidden.contains($0.id) } }
+
+    /// A hidden neighbour is not listed, and their likes and gifts are ignored.
+    func hide(_ n: Neighbor, _ game: BloomGame) {
+        guard !hidden.contains(n.id) else { return }
+        hidden.append(n.id)
+        ud.set(hidden, forKey: "dustbloom.hidden")
+        Sfx.play(.select)
+        game.showToast(BloomToast(title: tr("Сосед скрыт"), subtitle: n.name))
+    }
+
+    func unhideAll() {
+        hidden = []
+        ud.removeObject(forKey: "dustbloom.hidden")
+    }
+
+    /// Sends the island id and nickname to the developer and hides the neighbour at once.
+    func report(_ n: Neighbor, _ game: BloomGame) {
+        hide(n, game)
+        Task {
+            let ok = await FirebaseBridge.sendFeedback("REPORT \(n.id) \(n.name)", mood: "report", extra: [:])
+            game.showToast(BloomToast(title: ok ? tr("Жалоба отправлена") : tr("Нет связи. Попробуй чуть позже"), subtitle: n.name))
+        }
+    }
+
+    /// Record names are "like-<sender>-<target>" and "gift-<sender>-<target>-<day>".
+    static func isFrom(_ senders: [String], record: String) -> Bool {
+        senders.contains { record.hasPrefix("like-\($0)-") || record.hasPrefix("gift-\($0)-") }
+    }
+
     // MARK: - publish my island
 
     func publish(_ game: BloomGame) {
@@ -168,7 +201,7 @@ final class BloomFriends: ObservableObject {
         Task {
             let db = await Self.openDB()
             if let out = try? await db.records(matching: CKQuery(recordType: "Like", predicate: NSPredicate(format: "target == %@", me)), resultsLimit: 200) {
-                let n = out.matchResults.count
+                let n = out.matchResults.filter { !Self.isFrom(hidden, record: $0.0.recordName) }.count
                 myLikes = n
                 let seen = ud.integer(forKey: "dustbloom.likesSeen")
                 if n > seen {
@@ -182,7 +215,7 @@ final class BloomFriends: ObservableObject {
             let weekAgo = BloomChallenge.dayKey(Date().addingTimeInterval(-7 * 86_400))
             let gq = CKQuery(recordType: "Gift", predicate: NSPredicate(format: "target == %@ AND day >= %@", me, weekAgo))
             if let out = try? await db.records(matching: gq, resultsLimit: 100) {
-                let res = out.matchResults
+                let res = out.matchResults.filter { !Self.isFrom(hidden, record: $0.0.recordName) }
                 var claimed = Set(ud.stringArray(forKey: "dustbloom.giftsClaimed") ?? [])
                 let fresh = res.filter { !claimed.contains($0.0.recordName) }
                 if !fresh.isEmpty {

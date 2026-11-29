@@ -96,12 +96,26 @@ final class BloomStore: ObservableObject {
                 await self?.handle(result)
             }
         }
-        Task { await load() }
+        Task {
+            // offline at launch or the App Store is slow: try again with a growing pause
+            for pause in [0, 2, 5, 15, 30, 60] {
+                try? await Task.sleep(for: .seconds(pause))
+                await load()
+                if !products.isEmpty { break }
+            }
+        }
     }
 
     func load() async {
-        guard let list = try? await Product.products(for: ShopProduct.allCases.map(\.rawValue)) else { return }
+        guard let list = try? await Product.products(for: ShopProduct.allCases.map(\.rawValue)), !list.isEmpty else { return }
         products = Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
+    }
+
+    /// When the Bloom Pass bought at these moments runs out: 28 days each, a renewal adds to what is left.
+    nonisolated static func passEnd(_ purchases: [Date]) -> Date? {
+        purchases.sorted().reduce(nil as Date?) { end, at in
+            max(at, end ?? at).addingTimeInterval(28 * 86400)
+        }
     }
 
     func price(_ p: ShopProduct) -> String { products[p.rawValue]?.displayPrice ?? p.fallbackPrice }
@@ -110,6 +124,8 @@ final class BloomStore: ObservableObject {
         busy = p
         defer { busy = nil }
         Analytics.shared.track("bloom_purchase_start", ["product": p.rawValue, "level": game?.s.level ?? 0])
+        // not loaded yet (no network at launch): ask the App Store once more right now
+        if products[p.rawValue] == nil { await load() }
         guard let product = products[p.rawValue] else {
             #if DEBUG
             try? await Task.sleep(nanoseconds: 400_000_000)
@@ -142,6 +158,16 @@ final class BloomStore: ObservableObject {
                 if let g = game, !g.hasPerk(BloomOffers.perk(p)) { g.grant(p) }
             default: break
             }
+        }
+        // the pass is non-renewing: its end date is ours to work out from every purchase of it
+        var bought: [Date] = []
+        for await r in Transaction.all {
+            guard case .verified(let t) = r, t.productID == ShopProduct.pass.rawValue, t.revocationDate == nil else { continue }
+            bought.append(t.purchaseDate)
+        }
+        if let g = game, let end = Self.passEnd(bought), end > (g.s.passUntil ?? .distantPast), end > Date() {
+            g.s.passUntil = end
+            g.save()
         }
     }
 

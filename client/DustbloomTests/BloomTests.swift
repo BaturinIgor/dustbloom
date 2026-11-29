@@ -10,6 +10,24 @@ final class BloomTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: "bloom.save.v2")
     }
 
+    func testPassEndStacksRenewals() {
+        let day: TimeInterval = 86400
+        let t = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertNil(BloomStore.passEnd([]))
+        XCTAssertEqual(BloomStore.passEnd([t]), t.addingTimeInterval(28 * day))
+        // renewed early, given out of order: the days add up
+        XCTAssertEqual(BloomStore.passEnd([t.addingTimeInterval(10 * day), t]), t.addingTimeInterval(56 * day))
+        // a gap: the second pass starts when it was bought
+        XCTAssertEqual(BloomStore.passEnd([t, t.addingTimeInterval(100 * day)]), t.addingTimeInterval(128 * day))
+    }
+
+    func testHiddenNeighbourRecords() {
+        XCTAssertTrue(BloomFriends.isFrom(["isl-a"], record: "like-isl-a-isl-b"))
+        XCTAssertTrue(BloomFriends.isFrom(["isl-a"], record: "gift-isl-a-isl-b-2026-11-29"))
+        XCTAssertFalse(BloomFriends.isFrom(["isl-b"], record: "like-isl-a-isl-b"))
+        XCTAssertFalse(BloomFriends.isFrom([], record: "like-isl-a-isl-b"))
+    }
+
     func testWorldLoadsAndStartIslandIsFree() {
         let w = BloomWorld.load()
         XCTAssertEqual(w.islands.count, 16)
