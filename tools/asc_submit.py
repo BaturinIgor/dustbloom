@@ -165,14 +165,14 @@ def main():
         sys.exit(1)
     print("\nSUBMITTED, state:", r["data"]["attributes"].get("state"))
     if left:
-        print("\nretry in-app purchases after the version went in")
-        left = submit_iaps()
-    if left:
-        # the purchases must go together with the version: take it back so they can be attached by hand
-        print("\npurchases still not attached:", left, "-> cancelling the submission")
-        soft(c, "PATCH", f"/v1/reviewSubmissions/{sid}", {"data": {"type": "reviewSubmissions", "id": sid,
-             "attributes": {"canceled": True}}})
-        sys.exit(1)
+        # Apple moves the purchases from the draft into review one by one, so a few may still
+        # read READY_TO_SUBMIT right after the version went in. Never cancel the submission here:
+        # just report what is not in review yet after a short wait.
+        time.sleep(90)
+        still = [p["attributes"]["productId"] for p in c.all(f"/v1/apps/{app_id}/inAppPurchasesV2")
+                 if p["attributes"].get("state") == "READY_TO_SUBMIT"]
+        if still:
+            print("\nnot in review yet (attach them in the ASC web UI to the next submission):", still)
     print("\nall done")
 
 
