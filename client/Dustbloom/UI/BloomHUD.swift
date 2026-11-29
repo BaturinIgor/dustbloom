@@ -568,7 +568,7 @@ struct PanelHost: View {
             ZStack {
                 // kept clear of the close button on both sides (stays centred): long titles shrink instead
                 OutlinedText(text: title, size: 20, color: BUI.gold, fixed: false)
-                    .padding(.horizontal, 40)
+                    .padding(.horizontal, 48)
                 HStack {
                     Spacer()
                     Button { game.panel = nil } label: {

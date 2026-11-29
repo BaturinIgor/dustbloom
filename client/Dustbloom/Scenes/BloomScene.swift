@@ -5074,7 +5074,7 @@ final class BloomScene: SKScene {
         switch qa {
         case "ice":
             let n = iceBlocks.count
-            if n < qaWas { qaNote("blockBroken") }
+            if n < qaWas { qaNote("blockBroken"); let was = game.count(.ice), drops = drops.count; run(.sequence([.wait(forDuration: 3), .run { [weak self] in if let self { print("[qa] block: drops now \(drops), ice \(was) -> \(self.game.count(.ice)) after 3 s, loot calls \(self.game.stat("isle.ice"))") } }])) }
             qaWas = n
             if iceCells.contains(heroCell) { qaNote("framesOnIce") }
             if stickVec == .zero, hypot(vel.dx, vel.dy) > 8, iceCells.contains(heroCell) { qaNote("framesSliding") }

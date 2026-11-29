@@ -307,15 +307,15 @@ struct MiniResultCard: View {
                         if game.useLamp(id) { game.onStartMini?(id) }
                     } label: {
                         HStack(spacing: 4) {
-                            OutlinedText(text: tr("Ещё раз"), size: 15)
+                            OutlinedText(text: tr("Ещё раз"), size: 15, fixed: false)
                             PixelIcon(name: "bloom_icon_lamp", size: 18)
                         }
-                        .frame(width: 118)
+                        .frame(width: 103)   // two buttons and the gap fill the card's 264 pt exactly
                     }
                     .buttonStyle(BloomButtonStyle(color: BUI.orange, edge: BUI.orangeEdge))
                 }
                 Button { game.miniResult = nil } label: {
-                    OutlinedText(text: tr("Хорошо"), size: 15).frame(width: 118)
+                    OutlinedText(text: tr("Хорошо"), size: 15, fixed: false).frame(width: 103)
                 }
                 .buttonStyle(BloomButtonStyle(color: BUI.green, edge: BUI.greenEdge))
             }
