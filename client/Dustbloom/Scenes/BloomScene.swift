@@ -1236,6 +1236,9 @@ final class BloomScene: SKScene {
 
     override func update(_ currentTime: TimeInterval) {
         guard built else { return }
+        #if DEBUG
+        qaFrameStart = CACurrentMediaTime()
+        #endif
         let raw = last == 0 ? 1 / 60 : currentTime - last
         let dt = min(1 / 20, raw)
         last = currentTime
@@ -1261,6 +1264,10 @@ final class BloomScene: SKScene {
             return
         }
         if demo && fishing == nil { autopilot() }
+        #if DEBUG
+        qaTick(raw)
+        defer { qaUpdateEnd = CACurrentMediaTime() }
+        #endif
         updateFishing(dt)
         if flight != nil { updateFlight(dt) } else if miniLayer != nil { stickVec = .zero; vel = .zero } else { moveHero(dt) }
         mine(dt)
@@ -3355,11 +3362,19 @@ final class BloomScene: SKScene {
                 }
             } else { petFlower = nil }
         }
+        let walks = petKind != "bee"
+        if walks, flight == nil {
+            if !onLand(target) { target = heroPos }        // no spot behind the hero over the water's edge
+            if !onLand(petPos) { petPos = heroPos; petFlower = nil }   // left behind by a flight
+        }
         let d = hypot(target.x - petPos.x, target.y - petPos.y)
         if d > 200 { petPos = target } else if d > 3 {
             let k = min(1, CGFloat(dt) * (d > 30 ? 7 : 4))
-            petPos.x += (target.x - petPos.x) * k
-            petPos.y += (target.y - petPos.y) * k
+            let np = CGPoint(x: petPos.x + (target.x - petPos.x) * k, y: petPos.y + (target.y - petPos.y) * k)
+            if !walks || flight != nil || onLand(np) { petPos = np }
+            else if onLand(CGPoint(x: np.x, y: petPos.y)) { petPos.x = np.x }
+            else if onLand(CGPoint(x: petPos.x, y: np.y)) { petPos.y = np.y }
+            else { petFlower = nil; petLook = 2; if d > 60 { petPos = heroPos } }   // water in the way: come back
         }
         let lift: CGFloat = petKind == "bee" ? 9 + sin(CGFloat(now) * 5) * 2 : 0
         n.position = CGPoint(x: petPos.x, y: petPos.y + lift)
@@ -4144,6 +4159,8 @@ final class BloomScene: SKScene {
         }
     }
 
+    private func onLand(_ p: CGPoint) -> Bool { land.contains(Cell(x: Int(floor(p.x / T)), y: Int(floor(p.y / T)))) }
+
     private func updateHelpers(_ dt: TimeInterval) {
         guard !chActive else { return }   // the challenge is the hero's alone
         let heroTarget = target()
@@ -4196,10 +4213,12 @@ final class BloomScene: SKScene {
                 }
                 applyHit(t, dmg: dmg, mult: 1, dir: h.node.xScale)
             }
-            if hypot(h.pos.x - heroPos.x, h.pos.y - heroPos.y) > 90 {
-                // lost behind water: hop back to the hero with a puff
+            // lost behind water (or left standing on it): hop back to the hero with a puff. Never while the hero
+            // is in the air, and only onto land: a helper dropped on water could not take a step again
+            if flight == nil, hypot(h.pos.x - heroPos.x, h.pos.y - heroPos.y) > 90 || !onLand(h.pos) {
                 puff(at: h.pos, n: 5)
-                h.pos = CGPoint(x: heroPos.x + CGFloat.random(in: -6...6), y: heroPos.y - 4)
+                let by = CGPoint(x: heroPos.x + CGFloat.random(in: -6...6), y: heroPos.y - 4)
+                h.pos = onLand(by) ? by : heroPos
                 h.target = nil
                 puff(at: h.pos, n: 5)
             }
@@ -4950,7 +4969,8 @@ final class BloomScene: SKScene {
     private func launch(from a: CGPoint, to b: CGPoint) {
         // land a step past the pad, so you do not bounce straight back
         let d = CGVector(dx: b.x - a.x, dy: b.y - a.y), l = max(1, hypot(d.dx, d.dy))
-        let target = CGPoint(x: b.x + d.dx / l * 10, y: b.y + d.dy / l * 10)
+        // the furthest of these spots the hero can stand on, so a landing is never in the water
+        let target = [10, 7, 4].map { (k: CGFloat) in CGPoint(x: b.x + d.dx / l * k, y: b.y + d.dy / l * k) }.first(where: canStand) ?? b
         flight = (a, target, 0, 0.95)
         if riding { mount(false) }
         vel = .zero
@@ -5007,6 +5027,120 @@ final class BloomScene: SKScene {
         updateUpdraft()
         if homeBalloon == nil, game.carnivalUnlocked, Int(now * 2) != Int((now - dt) * 2) { placeBalloon() }
     }
+
+    #if DEBUG
+    // -bloomQA ice|cloud|ruins|dive|candy|race : plays that feature through the real stick, dash and taps and
+    // logs what happened. Frame cost is split into update / actions / the rest (render and everything outside).
+    private var qaFrameStart = 0.0, qaUpdateEnd = 0.0, qaActionsEnd = 0.0
+    private let qa = UserDefaults.standard.string(forKey: "bloomQA")
+    private var qaT = 0.0, qaStep = 0, qaMark = 0.0, qaFrames: [Double] = []
+    private var qaNotes: [String: Int] = [:]
+    private var qaLast = CGPoint.zero, qaWas = 0
+    private func qaNote(_ k: String) { qaNotes[k, default: 0] += 1 }
+
+    override func didEvaluateActions() { qaActionsEnd = CACurrentMediaTime() }
+
+    private func qaTick(_ raw: TimeInterval) {
+        guard let qa else { return }
+        // the previous frame: its update and actions, and what is left of the interval
+        let up = (qaUpdateEnd - qaPrevStart) * 1000, act = (qaActionsEnd - qaUpdateEnd) * 1000
+        qaPrevStart = qaFrameStart
+        guard now > 8 else { return }          // loading is measured separately
+        if qaT == 0 { debugIsle(qa == "ruins" ? "cache" : qa); print("[qa] start \(qa) at \(Int(now))") }
+        qaT += raw
+        qaFrames.append(raw * 1000)
+        if raw > 0.034 { print(String(format: "[qa] HITCH %.0f ms at %.1f (update %.1f, actions %.1f) hero %d,%d nodes %d", raw * 1000, qaT, up, act, Int(heroPos.x), Int(heroPos.y), world.children.count)) }
+        if qaT > 120, qaStep >= 0 {
+            qaStep = -1
+            let f = qaFrames.sorted(), n = f.count
+            print(String(format: "[qa] DONE %@ frames %d p50 %.1f p99 %.1f p999 %.1f worst %.1f over25 %d over40 %d", qa, n, f[n / 2], f[n * 99 / 100], f[n * 999 / 1000], f[n - 1], f.filter { $0 > 25 }.count, f.filter { $0 > 40 }.count))
+            print("[qa] notes \(qaNotes.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))")
+            stickVec = .zero
+        }
+        guard qaStep >= 0 else { return }
+        if game.panel != nil { game.panel = nil; qaNote("panelClosed") }
+        func go(_ p: CGPoint, _ k: CGFloat = 1) {
+            let dx = p.x - heroPos.x, dy = p.y - heroPos.y, l = max(0.01, hypot(dx, dy))
+            stickVec = l < 1.5 ? .zero : CGVector(dx: dx / l * k, dy: dy / l * k)
+        }
+        func wander(_ cs: [Cell], every: Double = 1.3) {
+            if qaT > qaMark, let c = cs.randomElement() { qaMark = qaT + every; qaGoal = basePoint(c) }
+            go(qaGoal)
+        }
+        if land.contains(heroCell) == false, flight == nil, !carnival { qaNote("heroOffLand") }
+        if !canStand(heroPos), flight == nil, !carnival { qaNote("heroCannotStand") }
+        if petNode != nil, flight == nil, !carnival, !onLand(petPos) { qaNote("petOnWater_\(petKind ?? "?")") }
+        for h in helpers where flight == nil && !carnival && !land.contains(Cell(x: Int(floor(h.pos.x / T)), y: Int(floor(h.pos.y / T)))) { qaNote("helperOnWater") }
+        switch qa {
+        case "ice":
+            let n = iceBlocks.count
+            if n < qaWas { qaNote("blockBroken") }
+            qaWas = n
+            if iceCells.contains(heroCell) { qaNote("framesOnIce") }
+            if stickVec == .zero, hypot(vel.dx, vel.dy) > 8, iceCells.contains(heroCell) { qaNote("framesSliding") }
+            // thirds: walk about on the ice, let go and slide, dash at the nearest block
+            switch Int(qaT / 4) % 3 {
+            case 0: wander(Array(iceCells))
+            case 1: if Int(qaT * 2) % 2 == 0 { wander(Array(iceCells)) } else { stickVec = .zero }
+            default:
+                if let b = iceBlocks.min(by: { hypot($0.node.position.x - heroPos.x, $0.node.position.y - heroPos.y) < hypot($1.node.position.x - heroPos.x, $1.node.position.y - heroPos.y) }) {
+                    let d = CGVector(dx: b.node.position.x - heroPos.x, dy: b.node.position.y - heroPos.y), l = max(0.01, hypot(d.dx, d.dy))
+                    go(b.node.position)
+                    if l < 26, now >= dashReady { qaNote("dashTried"); dash(CGVector(dx: d.dx / l, dy: d.dy / l)); if dashLeft > 0.19 { qaNote("dashStarted") } }
+                } else { wander(Array(iceCells)) }
+            }
+        case "cloud":
+            guard let u = updraft else { qaNote("noUpdraft"); return }
+            let onCloud = skyCells.contains(heroCell)
+            if flight != nil { if qaWas == 0 { qaNote("flights"); qaWas = 1 }; return }
+            if qaWas == 1 { qaWas = 0; qaNote(onCloud ? "landedCloud" : "landedIsle"); qaMark = qaT + 8 }
+            let pad = onCloud ? u.back : u.from
+            if onCloud, qaT < qaMark { // push hard in every direction, so the hero leans on every edge
+                let a = Double(Int(qaT * 1.6)) * .pi / 4
+                stickVec = CGVector(dx: cos(a), dy: sin(a))
+                let c = skyCells.map { CGFloat($0.x) * T }, y = skyCells.map { CGFloat($0.y) * T }
+                let over = max(c.min()! - heroPos.x, heroPos.x - c.max()! - T, y.min()! - heroPos.y, heroPos.y - y.max()! - T)
+                qaNotes["edge_x10"] = max(qaNotes["edge_x10"] ?? -999, Int(over * 10))
+                if hypot(u.chest.position.x - heroPos.x, u.chest.position.y - heroPos.y) < 15 { qaNote("framesAtChest") }
+            } else {
+                go(CGPoint(x: pad.position.x + 8, y: pad.position.y + 6))
+                if qaT > qaMark + 14 { qaNote("STUCK_\(onCloud ? "cloud" : "isle")"); print("[qa] stuck hero \(heroPos) onCloud \(onCloud) canStand \(canStand(heroPos))"); qaMark = qaT; debugIsle("cloud") }
+            }
+        case "ruins":
+            if game.stat("isle.trap") > qaWas { qaWas = game.stat("isle.trap"); qaNote("trapHit") }
+            if game.hp <= 1 { game.hp = game.maxHP; qaNote("healed") }
+            if let c = cacheCell, qaT > 30 { qaGoal = basePoint(c); go(qaGoal); qaHunting = true }
+            else {
+                if qaHunting { qaHunting = false; qaNote("cacheFound") }
+                if cacheCell == nil, qaT > 30 { cacheAt = min(cacheAt, 3) }
+                if let t = traps.min(by: { hypot(basePoint($0.cell).x - heroPos.x, basePoint($0.cell).y - heroPos.y) < hypot(basePoint($1.cell).x - heroPos.x, basePoint($1.cell).y - heroPos.y) }) { go(basePoint(t.cell)) }
+            }
+        case "dive", "tir":
+            if qaStep == 0 { qaStep = 1; if qa == "dive" { startDive() }; print("[qa] mini \(miniId ?? "none")") }
+            if miniId != nil, qaT > qaMark, let t = targets.first(where: { !$0.hit && $0.kind != 2 && abs($0.node.position.x) < size.width / 2 - 20 }) {
+                qaMark = qaT + 0.3
+                let before = miniScore; tapMini(t.node.position)
+                qaNote(miniScore > before ? "tapScored" : "tapMissed")
+            }
+            if qaStep == 1, miniId == nil { qaStep = 2; let t0 = qaT; run(.sequence([.wait(forDuration: 1), .run { [weak self] in print("[qa] card 1 s later: \(self?.game.miniResult.map { "\($0)" } ?? "none") from \(t0)") }])); print("[qa] mini over, score \(miniScore) result shown \(game.miniResult != nil)") }
+        case "candy", "race":
+            if qaStep == 0 { qaStep = 1; enterCarnival(); qaMark = qaT + 3; return }
+            if qaStep == 1, qaT > qaMark { qaStep = 2; startMini(qa); print("[qa] mini \(miniId ?? "none")") }
+            if qaStep == 2, miniId != nil {
+                if miniScore > qaWas { qaWas = miniScore; qaNote("scored") }
+                if qa == "race", let s = sparkTarget { go(CGPoint(x: s.position.x, y: s.position.y - 6)) }
+                if qa == "candy" {
+                    if now < slowUntil { qaNote("framesSlowed") }
+                    let sweet = candies.filter { !$0.bad }.min { hypot($0.at.x - heroPos.x, $0.at.y - heroPos.y) < hypot($1.at.x - heroPos.x, $1.at.y - heroPos.y) }
+                    if let c = sweet { go(c.at) } else { stickVec = .zero }
+                }
+            }
+            if qaStep == 2, miniId == nil, qaT > qaMark + 2 { qaStep = 3; run(.sequence([.wait(forDuration: 1), .run { [weak self] in print("[qa] card 1 s later: \(self?.game.miniResult.map { "\($0)" } ?? "none")") }])); print("[qa] mini over, score \(miniScore) result shown \(game.miniResult != nil)") }
+        default: break
+        }
+    }
+    private var qaGoal = CGPoint.zero, qaHunting = false, qaPrevStart = 0.0
+    #endif
 
     private func debugIsle(_ what: String) {
         var p: CGPoint?
