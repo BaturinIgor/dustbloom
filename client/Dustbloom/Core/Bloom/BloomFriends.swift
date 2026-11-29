@@ -157,9 +157,16 @@ final class BloomFriends: ObservableObject {
     }
 
     /// Likes and gifts that came to my island. Gifts pay once each; new likes give a little dew.
+    /// The first CloudKit container is built off the main thread: this runs on its own during play.
+    private nonisolated static func openDB() async -> CKDatabase {
+        let id = containerID
+        return await Task.detached(priority: .utility) { CKContainer(identifier: id).publicCloudDatabase }.value
+    }
+
     func checkInbox(_ game: BloomGame) {
         let me = myID
         Task {
+            let db = await Self.openDB()
             if let out = try? await db.records(matching: CKQuery(recordType: "Like", predicate: NSPredicate(format: "target == %@", me)), resultsLimit: 200) {
                 let n = out.matchResults.count
                 myLikes = n

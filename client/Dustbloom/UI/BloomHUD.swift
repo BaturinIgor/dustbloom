@@ -32,7 +32,14 @@ struct BloomView: View {
             game.refreshDailies()
             game.refreshEvent(); game.refreshFair()
             game.updateStreak()
+            #if DEBUG
+            let qaNoInbox = ProcessInfo.processInfo.arguments.contains("-bloomNoInbox")
+            #else
+            let qaNoInbox = false
+            #endif
+            if !qaNoInbox {
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak g = game] in if let g { BloomFriends.shared.checkInbox(g) } }
+            }
             BloomGameCenter.shared.start(game)
             // without Game Center last week's league settles by its own points (after sign-in had its chance)
             DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak g = game] in g?.settleOffline() }
