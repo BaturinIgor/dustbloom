@@ -296,7 +296,7 @@ final class BloomScene: SKScene {
             run(.sequence([.wait(forDuration: 3), .run { [weak self] in self?.enterCarnival() },
                            .wait(forDuration: 2), .run { [weak self] in if BloomCarnival.game(cg) != nil { self?.startMini(cg) } }]))
         }
-        // -bloomIsle ice|dive|cache|cloud: stand at that late-island sight (needs the island, e.g. -bloomAll)
+        // -bloomIsle ice|dive|divego|cache|cloud: stand at that late-island sight (needs the island, e.g. -bloomAll)
         if let isle = UserDefaults.standard.string(forKey: "bloomIsle") {
             run(.sequence([.wait(forDuration: 2.5), .run { [weak self] in self?.debugIsle(isle) }]))
         }
@@ -5012,7 +5012,7 @@ final class BloomScene: SKScene {
         var p: CGPoint?
         switch what {
         case "ice": p = iceCells.first.map { basePoint($0) }
-        case "dive": p = diveSpots.first.map { CGPoint(x: $0.node.position.x, y: $0.node.position.y - 14) }
+        case "dive", "divego": p = diveSpots.first.map { CGPoint(x: $0.node.position.x, y: $0.node.position.y - 14) }
         case "cache": cacheAt = 0; p = traps.first.map { basePoint($0.cell) }
         case "cloud": p = updraft.map { CGPoint(x: $0.from.position.x + 8, y: $0.from.position.y - 10) }
         default: break
@@ -5021,6 +5021,8 @@ final class BloomScene: SKScene {
         heroPos = to
         hero.position = to
         cam.position = to
+        // divego: also jump in, for the store shot of the pearl dive
+        if what == "divego" { run(.sequence([.wait(forDuration: 1.5), .run { [weak self] in self?.startDive() }])) }
     }
 
     // MARK: - the carnival isle (BloomCarnival.swift)

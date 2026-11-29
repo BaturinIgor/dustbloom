@@ -24,13 +24,15 @@ for L in "${LANGS[@]}"; do
   echo "== $L"
   rm -f "$ROOT/store/screenshots/$L/"*.png
   shot "$L" 01-island    18 -bloomShowcase -bloomDemo -bloomSpawn 0
-  shot "$L" 02-tundra    13 -bloomShowcase -bloomAll -bloomDemo -bloomSpawn 12
-  shot "$L" 03-cave      15 -bloomShowcase -bloomAll -bloomDemo -bloomDungeon cave -bloomPick 5
-  shot "$L" 04-challenge 14 -bloomShowcase -bloomAll -bloomLeague 5600 -bloomPanel challenge
-  shot "$L" 05-huts      14 -bloomShowcase -bloomAll -bloomHuts "0:3:1.0" -bloomGoTo hut:0 -bloomPanel none
-  shot "$L" 06-craft     14 -bloomShowcase -bloomAll -bloomRich -bloomPanel jeweler
-  shot "$L" 07-mastery   14 -bloomShowcase -bloomAll -bloomPanel mastery
-  shot "$L" 08-neighbors 14 -bloomShowcase -bloomAll -bloomFakeNeighbors -bloomPanel friends
+  shot "$L" 02-carnival  16 -bloomShowcase -bloomAll -bloomCarnival none -bloomPanel none
+  shot "$L" 03-tir       21 -bloomShowcase -bloomAll -bloomCarnival tir -bloomPanel none
+  shot "$L" 04-dive      17 -bloomShowcase -bloomAll -bloomIsle divego -bloomPanel none
+  shot "$L" 05-tundra    13 -bloomShowcase -bloomAll -bloomDemo -bloomSpawn 12
+  shot "$L" 06-cave      15 -bloomShowcase -bloomAll -bloomDemo -bloomDungeon cave -bloomPick 5
+  shot "$L" 07-challenge 14 -bloomShowcase -bloomAll -bloomLeague 5600 -bloomPanel challenge
+  shot "$L" 08-huts      14 -bloomShowcase -bloomAll -bloomHuts "0:3:1.0" -bloomGoTo hut:0 -bloomPanel none
+  shot "$L" 09-craft     14 -bloomShowcase -bloomAll -bloomRich -bloomPanel jeweler
+  shot "$L" 10-mastery   14 -bloomShowcase -bloomAll -bloomPanel mastery
 done
 xcrun simctl terminate "$DEV" $APP 2>/dev/null || true
 
