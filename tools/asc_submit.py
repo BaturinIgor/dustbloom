@@ -2,7 +2,7 @@
 """Attach the newest processed build to version 1.0.0, add the in-app purchases and
 Game Center to it, and send the version to App Review.
 
-    ASC_KEY_ID=... ASC_ISSUER_ID=... ASC_KEY_PATH=... python3 tools/asc_submit.py [--dry-run] [--build 202611272314]
+    ASC_KEY_ID=... ASC_ISSUER_ID=... ASC_KEY_PATH=... python3 tools/asc_submit.py [--dry-run] [--build 202611290230]
 
 With --dry-run nothing is changed: it prints what is missing instead.
 """
@@ -29,7 +29,7 @@ def soft(c, method, path, body=None, params=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--build", default="202611272314")
+    ap.add_argument("--build", default="202611290230")
     ap.add_argument("--wait", type=int, default=35, help="minutes to wait for the build to finish processing")
     a = ap.parse_args()
     c = ASC(os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"], os.environ["ASC_KEY_PATH"], a.dry_run)
