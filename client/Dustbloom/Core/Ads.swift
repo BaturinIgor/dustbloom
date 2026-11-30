@@ -36,6 +36,9 @@ final class RewardedAds: NSObject, FullScreenContentDelegate {
         #endif
     }
 
+    /// The video did not load or play: the HUD tells the player instead of staying silent.
+    static var onFail: (() -> Void)?
+
     private var started = false
     private var sdkReady = false
     private var loading = false
@@ -49,7 +52,7 @@ final class RewardedAds: NSObject, FullScreenContentDelegate {
     /// Debug builds: every step into the device log (filter "[ads]").
     private static func trace(_ text: String) {
         #if DEBUG
-        NSLog("[ads] %@", text)
+        fputs("[ads] \(text)\n", stderr)
         #endif
     }
 
@@ -89,6 +92,7 @@ final class RewardedAds: NSObject, FullScreenContentDelegate {
         started = true
         ConsentInformation.shared.requestConsentInfoUpdate(with: RequestParameters()) { error in
             Task { @MainActor in
+                Self.trace("consent info: status \(ConsentInformation.shared.consentStatus.rawValue) can \(ConsentInformation.shared.canRequestAds) \(error?.localizedDescription ?? "")")
                 if let error { Analytics.shared.track("ads_consent_error", ["error": error.localizedDescription]) }
                 self.presentConsentIfNeeded()
             }
@@ -180,7 +184,10 @@ final class RewardedAds: NSObject, FullScreenContentDelegate {
         Analytics.shared.track("ad_request", ["ready": adFresh])
         if adFresh { return present(done) }
         // no video yet: wait for it a few seconds
-        if !started { start() }
+        if !sdkReady {
+            // the consent request failed earlier in this session (no network): ask again
+            if ConsentInformation.shared.canRequestAds { startSDK() } else { started = false; start() }
+        }
         waiting = done
         load()
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { MainActor.assumeIsolated { self.failWaiting() } }
@@ -191,6 +198,7 @@ final class RewardedAds: NSObject, FullScreenContentDelegate {
         self.waiting = nil
         Analytics.shared.track("ad_fail", ["reason": "not_loaded"])
         waiting(false)
+        Self.onFail?()
     }
 
     private func present(_ done: @escaping (Bool) -> Void) {
@@ -227,6 +235,7 @@ final class RewardedAds: NSObject, FullScreenContentDelegate {
             Analytics.shared.track("ad_present_error", ["error": message])
             self.earned = false
             self.finish()
+            Self.onFail?()
         }
     }
 

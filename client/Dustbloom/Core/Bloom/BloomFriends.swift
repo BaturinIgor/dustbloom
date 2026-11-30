@@ -28,6 +28,7 @@ final class BloomFriends: ObservableObject {
     @Published private(set) var neighbors: [Neighbor] = []
     @Published private(set) var loading = false
     @Published private(set) var failed = false
+    @Published private(set) var needsICloud = false
     @Published private(set) var myLikes = 0
 
     private var db: CKDatabase { CKContainer(identifier: Self.containerID).publicCloudDatabase }
@@ -132,15 +133,17 @@ final class BloomFriends: ObservableObject {
         guard !loading else { return }
         loading = true
         failed = false
+        needsICloud = false
         let weekAgo = BloomChallenge.dayKey(Date().addingTimeInterval(-7 * 86_400))
-        let q = CKQuery(recordType: "Island", predicate: NSPredicate(format: "day >= %@", weekAgo))
-        q.sortDescriptors = [NSSortDescriptor(key: "level", ascending: false)]
+        // CloudKit cannot compare strings with >=: take the freshest islands and drop the old ones here
+        let q = CKQuery(recordType: "Island", predicate: NSPredicate(format: "level >= 1"))
+        q.sortDescriptors = [NSSortDescriptor(key: "day", ascending: false)]
         let me = myID
         Task {
             do {
                 let (res, _) = try await db.records(matching: q, resultsLimit: 60)
                 let list = res.compactMap { id, r -> Neighbor? in
-                    guard id.recordName != me, let rec = try? r.get() else { return nil }
+                    guard id.recordName != me, let rec = try? r.get(), (rec["day"] as? String ?? "") >= weekAgo else { return nil }
                     return Neighbor(id: id.recordName, name: (rec["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? tr("Садовник"),
                                     level: rec["level"] as? Int ?? 1, islands: rec["islands"] as? Int ?? 1,
                                     buildings: rec["buildings"] as? Int ?? 0, huts: rec["huts"] as? Int ?? 0,
@@ -149,11 +152,18 @@ final class BloomFriends: ObservableObject {
                 }
                 // a mix close to the player's own level, so the list feels like neighbours, not a top list
                 let lv = game.level
+                #if DEBUG
+                fputs("[friends] loaded \(res.count) records, \(list.count) shown\n", stderr)
+                #endif
                 neighbors = Array(list.sorted { abs($0.level - lv) < abs($1.level - lv) }.prefix(20))
                 loading = false
             } catch {
+                #if DEBUG
+                fputs("[friends] load failed: \(error as NSError)\n", stderr)
+                #endif
                 loading = false
                 failed = true
+                needsICloud = (error as? CKError)?.code == .notAuthenticated
             }
             checkInbox(game)
         }
@@ -213,9 +223,12 @@ final class BloomFriends: ObservableObject {
                 }
             }
             let weekAgo = BloomChallenge.dayKey(Date().addingTimeInterval(-7 * 86_400))
-            let gq = CKQuery(recordType: "Gift", predicate: NSPredicate(format: "target == %@ AND day >= %@", me, weekAgo))
+            let gq = CKQuery(recordType: "Gift", predicate: NSPredicate(format: "target == %@", me))
+            gq.sortDescriptors = [NSSortDescriptor(key: "day", ascending: false)]
             if let out = try? await db.records(matching: gq, resultsLimit: 100) {
-                let res = out.matchResults.filter { !Self.isFrom(hidden, record: $0.0.recordName) }
+                let res = out.matchResults.filter { id, r in
+                    !Self.isFrom(hidden, record: id.recordName) && ((try? r.get())?["day"] as? String ?? "") >= weekAgo
+                }
                 var claimed = Set(ud.stringArray(forKey: "dustbloom.giftsClaimed") ?? [])
                 let fresh = res.filter { !claimed.contains($0.0.recordName) }
                 if !fresh.isEmpty {

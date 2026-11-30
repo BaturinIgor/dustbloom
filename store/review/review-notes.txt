@@ -1,5 +1,5 @@
 1. SCREEN RECORDING
-Attached in App Review Information: recorded on a physical iPhone, starting with the app launch. The app has no accounts, so there is no registration, login or account deletion flow. Game Center sign-in is optional and handled by iOS.
+Attached in App Review Information: two recordings from a physical iPhone joined into one file, starting with the app launch; only the moment of typing an Apple Account password was cut. The app has no accounts, so there is no registration, login or account deletion flow. Game Center sign-in is optional and handled by iOS.
 Content from other players: Menu > Neighbours shows a game-generated summary of other players' islands (Game Center nickname, level, number of islands, outfit and decorations from a fixed list). Players cannot type or upload anything that others see: no chat, comments, images or custom names. The only interactions are Like and Gift buttons. Every neighbour has Report (sends the island to the developer and hides it at once) and Hide (blocks that player: not listed, their likes and gifts are ignored). "Write to us" sends a private message to the developer and is never shown to other players.
 
 2. PURPOSE AND AUDIENCE
@@ -10,10 +10,10 @@ DUSTBLOOM: Island Bloom is a casual single-player pixel-art adventure for player
 - On first launch the app may show a Google consent form (where required) and then the iOS tracking question. The game works the same whichever answer is given.
 - The buttons in the right column open the menu, daily rewards, weekly event, talents and the shop.
 - Daily Challenge and Carnival Isle open at player level 5.
-- Menu: album, Records (Game Center), hero outfits, mastery, Neighbours, Write to us, sound settings, Privacy Policy and, where required, Ad settings. Neighbours needs a device signed in to iCloud.
+- Menu: album, Records (Game Center), hero outfits, mastery, Neighbours, Write to us, sound settings, Privacy Policy and, where required, Ad settings. Neighbours lists other players (a "Demo Island" is there for review); publishing your own island needs iCloud.
 - In-app purchases: tap the shop button in the right column. Starter Pack, Founder Pack, Nursery slot, six permanent bundles (non-consumable); dew packs, Dew Jar (can be opened once it holds 60 dew) and the island pack (consumable); Bloom Pass (28 days, non-renewing, no auto-renewal). The weekly Event Pass is in the event panel and the Carnival Pass in the Carnival Isle panel. "Restore purchases" is at the bottom of the shop.
 - Purchases give fixed, listed contents. No random boxes are sold.
-- Rewarded video: Shop > Free > Watch. Videos are always optional. In the review (sandbox) environment Google's test video is shown, marked "Test Ad".
+- Rewarded video: Shop > Free > Watch. Videos are always optional. In the review (sandbox) environment Google's test video is shown, marked "Test Ad". If Google has no video for the region or network, the game says that the video did not load; nothing in the game requires it.
 
 4. EXTERNAL SERVICES
 - Apple StoreKit 2: all payments.

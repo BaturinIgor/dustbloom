@@ -57,6 +57,9 @@ struct BloomView: View {
             }
             if ProcessInfo.processInfo.arguments.contains("-bloomTour") { tour() }
             // consent form and tracking prompt once the farm is on screen, then the first video loads
+            RewardedAds.onFail = { [weak g = game] in
+                g?.showToast(BloomToast(title: tr("Видео не загрузилось"), subtitle: tr("Нет связи. Попробуй чуть позже")))
+            }
             RewardedAds.start()
             #if DEBUG
             // App Store screenshots: -bloomPanel build|talents|shop|album opens one panel
@@ -2390,7 +2393,7 @@ struct FriendsView: View {
         if friends.loading && friends.neighbors.isEmpty {
             OutlinedText(text: tr("Ищем соседей…"), size: 14).padding(20)
         } else if friends.visible.isEmpty {
-            OutlinedText(text: friends.failed ? tr("Соседи появятся, когда ты войдёшь в iCloud") : tr("Пока никого рядом. Загляни позже!"),
+            OutlinedText(text: friends.needsICloud ? tr("Соседи появятся, когда ты войдёшь в iCloud") : friends.failed ? tr("Нет связи. Попробуй чуть позже") : tr("Пока никого рядом. Загляни позже!"),
                          size: 13, color: BUI.muted, fixed: false, lines: 2).padding(16)
         }
         ForEach(friends.visible) { n in
