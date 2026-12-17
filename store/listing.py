@@ -15,9 +15,9 @@ ASC_LOCALE = {
 L = {}
 
 L["en"] = dict(
-    subtitle="Turn dust into blooming isles",
+    subtitle="Cozy Idle Island Crafting",
     promo="Twelve dusty islands are waiting to bloom. Gather, craft, fish and buy your way across the archipelago. A new event every week!",
-    keywords="island,craft,pixel,cozy,idle,gather,mine,forge,fishing,adventure,casual,offline,farm,build",
+    keywords="island games,craft,pixel,gather,mine,forge,fishing,adventure,casual,offline,farm,build,survival",
     desc="""The islands have turned to dust. One swing of your pickaxe at a time, you bring them back to life.
 
 DUSTBLOOM is a cozy pixel adventure about gathering, crafting and buying new islands. Chop trees, break rocks, pick berries and fish in ponds, then smelt, forge and cook it all into something better. Sell at the market, save up, buy the next island and watch the dust burst into bloom.
@@ -39,7 +39,7 @@ Free to play. Optional purchases speed things up but are never required.""",
 L["ru"] = dict(
     subtitle="Пыль расцветает островами",
     promo="Двенадцать пыльных островов ждут, когда расцветут. Добывай, мастери, рыбачь и покупай острова архипелага. Каждую неделю новое событие!",
-    keywords="остров,крафт,пиксель,уютная,ферма,добыча,кузница,рыбалка,приключение,офлайн,стройка",
+    keywords="ферма,кликер,островок,уютная,остров,мечты,hay,крафт,пиксель,добыча,кузница,рыбалка,офлайн",
     desc="""Острова превратились в пыль. Взмах за взмахом кирки ты возвращаешь их к жизни.
 
 DUSTBLOOM — уютное пиксельное приключение про добычу, крафт и покупку новых островов. Руби деревья, разбивай камни, собирай ягоды и рыбачь в прудах, а потом плавь, куй и вари из этого что-то лучше. Продавай на рынке, копи, покупай следующий остров и смотри, как пыль расцветает.
@@ -61,7 +61,7 @@ DUSTBLOOM — уютное пиксельное приключение про д
 L["de"] = dict(
     subtitle="Aus Staub werden Blüteninseln",
     promo="Zwölf staubige Inseln wollen erblühen. Sammle, baue, angle und kaufe dich durch den Archipel. Jede Woche ein neues Event!",
-    keywords="insel,crafting,pixel,gemütlich,idle,sammeln,bergbau,schmiede,angeln,abenteuer,offline,farm",
+    keywords="spiele,idle,insel,spiel,bauernhof,crafting,pixel,gemütlich,sammeln,bergbau,schmiede,angeln",
     desc="""Die Inseln sind zu Staub zerfallen. Schlag für Schlag mit deiner Spitzhacke erweckst du sie wieder zum Leben.
 
 DUSTBLOOM ist ein gemütliches Pixel-Abenteuer übers Sammeln, Herstellen und Kaufen neuer Inseln. Fälle Bäume, zerschlage Steine, pflücke Beeren und angle in Teichen, dann schmelze, schmiede und koche daraus etwas Besseres. Verkaufe auf dem Markt, spare, kaufe die nächste Insel und sieh zu, wie der Staub erblüht.
@@ -83,7 +83,7 @@ Kostenlos spielbar. Optionale Käufe beschleunigen den Fortschritt, sind aber ni
 L["es"] = dict(
     subtitle="Convierte el polvo en islas",
     promo="Doce islas polvorientas esperan florecer. Recolecta, fabrica, pesca y compra islas por todo el archipiélago. ¡Un evento nuevo cada semana!",
-    keywords="isla,crafteo,pixel,relajante,idle,recolectar,minería,forja,pesca,aventura,offline,granja",
+    keywords="juego,relajante,granja,idle,pop,tycoon,isla,crafteo,pixel,recolectar,minería,forja,pesca,aventura",
     desc="""Las islas se han convertido en polvo. Golpe a golpe con tu pico, les devuelves la vida.
 
 DUSTBLOOM es una acogedora aventura pixelada de recolectar, fabricar y comprar nuevas islas. Tala árboles, rompe rocas, recoge bayas y pesca en estanques; luego funde, forja y cocina todo para crear algo mejor. Vende en el mercado, ahorra, compra la siguiente isla y mira cómo el polvo florece.
@@ -105,7 +105,7 @@ Gratis. Las compras opcionales aceleran el progreso, pero nunca son necesarias."
 L["fr"] = dict(
     subtitle="La poussière devient des îles",
     promo="Douze îles poussiéreuses attendent de fleurir. Récolte, fabrique, pêche et achète tout l’archipel. Un nouvel événement chaque semaine !",
-    keywords="île,craft,pixel,cosy,idle,récolte,mine,forge,pêche,aventure,hors ligne,ferme",
+    keywords="jeu,ferme,idle,île,craft,pixel,récolte,mine,forge,pêche,aventure,hors ligne",
     desc="""Les îles sont tombées en poussière. Coup de pioche après coup de pioche, tu leur rends la vie.
 
 DUSTBLOOM est une aventure pixel douillette où l’on récolte, fabrique et achète de nouvelles îles. Abats des arbres, casse des rochers, cueille des baies et pêche dans les mares, puis fonds, forge et cuisine le tout pour créer mieux. Vends au marché, économise, achète l’île suivante et regarde la poussière fleurir.
@@ -127,7 +127,7 @@ Gratuit. Les achats facultatifs accélèrent la progression mais ne sont jamais 
 L["it"] = dict(
     subtitle="Dalla polvere, isole in fiore",
     promo="Dodici isole polverose aspettano di fiorire. Raccogli, crea, pesca e compra isole in tutto l’arcipelago. Un nuovo evento ogni settimana!",
-    keywords="isola,crafting,pixel,rilassante,idle,raccolta,miniera,forgia,pesca,avventura,offline,fattoria",
+    keywords="gioco,fattoria,rilassante,idle,tycoon,isola,crafting,pixel,raccolta,miniera,forgia,pesca,avventura",
     desc="""Le isole sono diventate polvere. Un colpo di piccone alla volta, le riporti in vita.
 
 DUSTBLOOM è un’accogliente avventura pixel fatta di raccolta, creazione e acquisto di nuove isole. Abbatti alberi, spacca rocce, raccogli bacche e pesca negli stagni, poi fondi, forgia e cucina tutto per ottenere qualcosa di meglio. Vendi al mercato, risparmia, compra l’isola successiva e guarda la polvere fiorire.
@@ -149,7 +149,7 @@ Gratis. Gli acquisti facoltativi accelerano i progressi ma non sono mai necessar
 L["pt"] = dict(
     subtitle="Transforme pó em ilhas em flor",
     promo="Doze ilhas empoeiradas esperam florescer. Colete, crie, pesque e compre ilhas por todo o arquipélago. Um evento novo toda semana!",
-    keywords="ilha,craft,pixel,relaxante,idle,coleta,mineração,forja,pesca,aventura,offline,fazenda",
+    keywords="jogo,fazenda,relaxante,idle,tycoon,ilha,craft,pixel,coleta,mineração,forja,pesca,aventura,offline",
     desc="""As ilhas viraram pó. Uma picaretada de cada vez, você as traz de volta à vida.
 
 DUSTBLOOM é uma aventura pixel aconchegante sobre coletar, criar e comprar novas ilhas. Corte árvores, quebre pedras, colha frutas e pesque em lagoas; depois funda, forje e cozinhe tudo para criar algo melhor. Venda no mercado, economize, compre a próxima ilha e veja o pó florescer.
@@ -171,7 +171,7 @@ Grátis. Compras opcionais aceleram o progresso, mas nunca são obrigatórias.""
 L["nl"] = dict(
     subtitle="Van stof naar bloei-eilanden",
     promo="Twaalf stoffige eilanden wachten om te bloeien. Verzamel, craft, vis en koop je een weg door de archipel. Elke week een nieuw event!",
-    keywords="eiland,craften,pixel,gezellig,idle,verzamelen,mijnbouw,smeden,vissen,avontuur,offline,boerderij",
+    keywords="boerderij,spellen,eiland,craften,pixel,gezellig,idle,verzamelen,mijnbouw,smeden,vissen,avontuur",
     desc="""De eilanden zijn tot stof vergaan. Slag na slag met je houweel breng je ze weer tot leven.
 
 DUSTBLOOM is een gezellig pixelavontuur over verzamelen, craften en nieuwe eilanden kopen. Hak bomen, sla rotsen kapot, pluk bessen en vis in vijvers; smelt, smeed en kook het daarna tot iets beters. Verkoop op de markt, spaar, koop het volgende eiland en zie het stof opbloeien.
@@ -193,7 +193,7 @@ Gratis te spelen. Optionele aankopen versnellen je voortgang maar zijn nooit nod
 L["pl"] = dict(
     subtitle="Zamień pył w kwitnące wyspy",
     promo="Dwanaście zakurzonych wysp czeka, by rozkwitnąć. Zbieraj, twórz, łów ryby i kupuj wyspy archipelagu. Co tydzień nowe wydarzenie!",
-    keywords="wyspa,crafting,pixel,relaks,idle,zbieranie,kopanie,kuźnia,wędkowanie,przygoda,offline,farma",
+    keywords="gra,farma,idle,wyspa,crafting,pixel,relaks,zbieranie,kopanie,kuźnia,wędkowanie,przygoda,offline",
     desc="""Wyspy obróciły się w pył. Uderzenie po uderzeniu kilofem przywracasz je do życia.
 
 DUSTBLOOM to przytulna pikselowa przygoda o zbieraniu, tworzeniu i kupowaniu nowych wysp. Ścinaj drzewa, rozbijaj skały, zbieraj jagody i łów ryby w stawach, a potem przetapiaj, kuj i gotuj, by stworzyć coś lepszego. Sprzedawaj na targu, oszczędzaj, kup kolejną wyspę i patrz, jak pył rozkwita.
@@ -215,7 +215,7 @@ Gra darmowa. Opcjonalne zakupy przyspieszają postęp, ale nigdy nie są wymagan
 L["sv"] = dict(
     subtitle="Gör damm till blommande öar",
     promo="Tolv dammiga öar väntar på att blomma. Samla, tillverka, fiska och köp dig fram genom arkipelagen. Ett nytt event varje vecka!",
-    keywords="ö,crafting,pixel,mysig,idle,samla,gruva,smedja,fiske,äventyr,offline,gård,bygga",
+    keywords="merge,idle,bondgård,ö,crafting,pixel,mysig,samla,gruva,smedja,fiske,äventyr,offline,gård,bygga",
     desc="""Öarna har blivit till damm. Ett hackslag i taget väcker du dem till liv igen.
 
 DUSTBLOOM är ett mysigt pixeläventyr om att samla, tillverka och köpa nya öar. Fäll träd, krossa stenar, plocka bär och fiska i dammar, smält, smid och laga sedan allt till något bättre. Sälj på marknaden, spara, köp nästa ö och se dammet slå ut i blom.
@@ -237,7 +237,7 @@ Gratis att spela. Valfria köp snabbar på men behövs aldrig.""",
 L["tr"] = dict(
     subtitle="Tozu çiçekli adalara çevir",
     promo="On iki tozlu ada çiçek açmayı bekliyor. Topla, üret, balık tut ve takımadayı satın al. Her hafta yeni bir etkinlik!",
-    keywords="ada,üretim,piksel,rahat,idle,toplama,maden,demirci,balıkçılık,macera,çevrimdışı,çiftlik",
+    keywords="oyunlar,çiftlik,rahatlatıcı,idle,ada,oyun,mini,üretim,piksel,rahat,toplama,maden,demirci",
     desc="""Adalar toza dönüştü. Kazmanın her darbesiyle onlara yeniden hayat veriyorsun.
 
 DUSTBLOOM; toplama, üretme ve yeni adalar satın alma üzerine sıcacık bir piksel macerası. Ağaç kes, kaya kır, meyve topla ve göletlerde balık tut; sonra hepsini eritip dövüp pişirerek daha iyisini yap. Pazarda sat, biriktir, sıradaki adayı al ve tozun çiçeğe dönüşünü izle.
@@ -259,7 +259,7 @@ DUSTBLOOM; toplama, üretme ve yeni adalar satın alma üzerine sıcacık bir pi
 L["uk"] = dict(
     subtitle="Пил розквітає островами",
     promo="Дванадцять запилених островів чекають, щоб розквітнути. Добувай, майструй, рибаль і купуй острови архіпелагу. Щотижня нова подія!",
-    keywords="острів,крафт,піксель,затишна,ферма,добування,кузня,риболовля,пригода,офлайн,будівництво",
+    keywords="клікер,ферма,острів,авто,симулятор,крафт,піксель,затишна,добування,кузня,риболовля,пригода",
     desc="""Острови перетворилися на пил. Помах за помахом кайла ти повертаєш їх до життя.
 
 DUSTBLOOM — затишна піксельна пригода про добування, крафт і купівлю нових островів. Рубай дерева, розбивай каміння, збирай ягоди й рибаль у ставках, а потім плав, куй і вари з цього щось краще. Продавай на ринку, збирай, купуй наступний острів і дивись, як пил розквітає.
@@ -281,7 +281,7 @@ DUSTBLOOM — затишна піксельна пригода про добув
 L["id"] = dict(
     subtitle="Ubah debu jadi pulau mekar",
     promo="Dua belas pulau berdebu menunggu untuk mekar. Kumpulkan, buat, memancing, dan beli pulau di seluruh kepulauan. Event baru setiap minggu!",
-    keywords="pulau,crafting,pixel,santai,idle,kumpul,tambang,tempa,memancing,petualangan,offline,kebun",
+    keywords="offline,santai,pertanian,idle,crafting,pixel,kumpul,tambang,tempa,memancing,petualangan,kebun",
     desc="""Pulau-pulau telah menjadi debu. Satu ayunan beliung demi satu ayunan, kamu menghidupkannya kembali.
 
 DUSTBLOOM adalah petualangan pixel yang nyaman tentang mengumpulkan, membuat, dan membeli pulau baru. Tebang pohon, pecahkan batu, petik beri, dan memancing di kolam, lalu lebur, tempa, dan masak semuanya jadi sesuatu yang lebih baik. Jual di pasar, menabung, beli pulau berikutnya, dan lihat debu bermekaran.
@@ -303,7 +303,7 @@ Gratis. Pembelian opsional mempercepat kemajuan, tapi tidak pernah wajib.""",
 L["vi"] = dict(
     subtitle="Biến bụi thành đảo nở hoa",
     promo="Mười hai hòn đảo phủ bụi đang chờ nở hoa. Thu thập, chế tạo, câu cá và mua đảo khắp quần đảo. Sự kiện mới mỗi tuần!",
-    keywords="đảo,chế tạo,pixel,thư giãn,idle,thu thập,đào mỏ,rèn,câu cá,phiêu lưu,offline,nông trại",
+    keywords="nông,trại,rồng,nhàn,rỗi,thư,giãn,tiền,chế tạo,pixel,thư giãn,idle,thu thập,đào mỏ,rèn,câu cá,offline",
     desc="""Những hòn đảo đã hóa thành bụi. Từng nhát cuốc một, bạn mang chúng trở lại sự sống.
 
 DUSTBLOOM là cuộc phiêu lưu pixel ấm áp về thu thập, chế tạo và mua đảo mới. Chặt cây, đập đá, hái quả và câu cá trong ao, rồi nung, rèn và nấu tất cả thành thứ tốt hơn. Bán ở chợ, tích góp, mua hòn đảo tiếp theo và ngắm bụi nở thành hoa.
@@ -325,7 +325,7 @@ Miễn phí. Mua hàng tùy chọn giúp tiến nhanh hơn nhưng không bao gi�
 L["th"] = dict(
     subtitle="เปลี่ยนฝุ่นเป็นเกาะดอกไม้",
     promo="เกาะฝุ่นสิบสองเกาะรอวันผลิบาน เก็บของ คราฟต์ ตกปลา และซื้อเกาะทั่วหมู่เกาะ มีกิจกรรมใหม่ทุกสัปดาห์!",
-    keywords="เกาะ,คราฟต์,พิกเซล,ผ่อนคลาย,เก็บของ,ขุดแร่,ตกปลา,ผจญภัย,ออฟไลน์,ฟาร์ม",
+    keywords="เกมเกาะ,เกมฟาร์ม,idle,เกมผ่อนคลาย,เกาะ,คราฟต์,พิกเซล,ผ่อนคลาย,เก็บของ,ขุดแร่,ตกปลา,ผจญภัย,ออฟไลน์",
     desc="""เกาะต่าง ๆ กลายเป็นฝุ่นไปหมดแล้ว ทุกการเหวี่ยงจอบของคุณจะทำให้มันกลับมามีชีวิต
 
 DUSTBLOOM คือการผจญภัยพิกเซลแสนอบอุ่นเกี่ยวกับการเก็บของ คราฟต์ และซื้อเกาะใหม่ ตัดต้นไม้ ทุบหิน เก็บเบอร์รี่ และตกปลาในบ่อ แล้วนำมาหลอม ตี และปรุงให้กลายเป็นของที่ดีกว่า ขายที่ตลาด เก็บเงิน ซื้อเกาะถัดไป แล้วดูฝุ่นผลิบานเป็นดอกไม้
@@ -347,7 +347,7 @@ DUSTBLOOM คือการผจญภัยพิกเซลแสนอบ�
 L["ja"] = dict(
     subtitle="ちりを花咲く島に変えよう",
     promo="ちりに覆われた12の島が花咲く日を待っています。集めて、作って、釣りをして、島を買い進めよう。毎週新しいイベント！",
-    keywords="島,クラフト,ドット絵,癒し,放置,採集,採掘,鍛冶,釣り,冒険,オフライン,農場",
+    keywords="放置ゲーム,農場ゲーム,癒し,島,クラフト,ドット絵,放置,採集,採掘,鍛冶,釣り,冒険,オフライン,農場",
     desc="""島々はちりになってしまいました。ツルハシをひと振りするたびに、島はよみがえっていきます。
 
 DUSTBLOOMは、採集とクラフト、そして新しい島の購入を楽しむ、ほっこりドット絵アドベンチャー。木を切り、岩を砕き、ベリーを摘み、池で釣りをして、溶かして、鍛えて、料理して、もっと良いものに。市場で売って、お金を貯めて、次の島を買えば、ちりが花へと咲き変わります。
@@ -369,7 +369,7 @@ DUSTBLOOMは、採集とクラフト、そして新しい島の購入を楽し�
 L["ko"] = dict(
     subtitle="먼지를 꽃 피는 섬으로",
     promo="먼지에 덮인 섬 열두 곳이 꽃필 날을 기다려요. 모으고, 만들고, 낚시하고, 군도의 섬을 사 보세요. 매주 새로운 이벤트!",
-    keywords="섬,제작,도트,힐링,방치,채집,채광,대장간,낚시,모험,오프라인,농장",
+    keywords="방치형,힐링,농장,rpg,섬,키우기,고양이,농업,제작,도트,방치,채집,채광,대장간,낚시,모험,오프라인",
     desc="""섬들이 먼지가 되어 버렸어요. 곡괭이를 한 번 휘두를 때마다 섬이 다시 살아납니다.
 
 DUSTBLOOM은 채집하고, 제작하고, 새 섬을 사는 아늑한 도트 어드벤처예요. 나무를 베고, 바위를 깨고, 열매를 따고, 연못에서 낚시한 뒤 녹이고, 벼리고, 요리해서 더 좋은 것을 만드세요. 시장에서 팔고, 모아서, 다음 섬을 사면 먼지가 꽃으로 피어납니다.
@@ -391,7 +391,7 @@ DUSTBLOOM은 채집하고, 제작하고, 새 섬을 사는 아늑한 도트 어�
 L["zh-Hans"] = dict(
     subtitle="让尘土开出花之岛",
     promo="十二座蒙尘的岛屿正等待绽放。采集、制作、钓鱼，买下整个群岛。每周都有新活动！",
-    keywords="岛屿,制作,像素,治愈,放置,采集,挖矿,锻造,钓鱼,冒险,离线,农场",
+    keywords="岛屿,治愈游戏,放置,农场,制作,像素,治愈,采集,挖矿,锻造,钓鱼,冒险,离线",
     desc="""岛屿都化作了尘土。你挥动的每一下镐子，都让它们重新焕发生机。
 
 DUSTBLOOM 是一款温馨的像素冒险游戏，玩法是采集、制作和购买新岛屿。砍树、碎石、摘浆果、在池塘钓鱼，再把它们熔炼、锻造、烹饪成更好的东西。在市场出售、攒钱、买下下一座岛，看尘土开出花朵。
@@ -413,7 +413,7 @@ DUSTBLOOM 是一款温馨的像素冒险游戏，玩法是采集、制作和购�
 L["zh-Hant"] = dict(
     subtitle="讓塵土開出花之島",
     promo="十二座蒙塵的島嶼正等待綻放。採集、製作、釣魚，買下整個群島。每週都有新活動！",
-    keywords="島嶼,製作,像素,療癒,放置,採集,挖礦,鍛造,釣魚,冒險,離線,農場",
+    keywords="療癒遊戲,農場,放置,島嶼,製作,像素,療癒,採集,挖礦,鍛造,釣魚,冒險,離線",
     desc="""島嶼都化作了塵土。你揮動的每一下鎬子，都讓它們重新煥發生機。
 
 DUSTBLOOM 是一款溫馨的像素冒險遊戲，玩法是採集、製作和購買新島嶼。砍樹、碎石、摘漿果、在池塘釣魚，再把它們熔煉、鍛造、烹飪成更好的東西。在市場出售、存錢、買下下一座島，看塵土開出花朵。
@@ -435,7 +435,7 @@ DUSTBLOOM 是一款溫馨的像素冒險遊戲，玩法是採集、製作和購�
 L["ar"] = dict(
     subtitle="حوّل الغبار إلى جزر مزهرة",
     promo="اثنتا عشرة جزيرة مغبرة تنتظر أن تزهر. اجمع واصنع واصطد واشترِ جزر الأرخبيل. حدث جديد كل أسبوع!",
-    keywords="جزيرة,صناعة,بكسل,هادئة,جمع,تعدين,حدادة,صيد,مغامرة,بدون إنترنت,مزرعة",
+    keywords="مزرعة,جزيرة,تعدين,البقاء,العاب,بدون,لغز,صناعة,بكسل,هادئة,جمع,حدادة,صيد,مغامرة,بدون إنترنت",
     desc="""تحولت الجزر إلى غبار. مع كل ضربة من معولك تعيدها إلى الحياة.
 
 DUSTBLOOM مغامرة بكسل دافئة عن الجمع والصناعة وشراء جزر جديدة. اقطع الأشجار واكسر الصخور واقطف التوت واصطد السمك في البرك، ثم اصهر واطرق واطبخ كل ذلك لتصنع ما هو أفضل. بِع في السوق وادّخر واشترِ الجزيرة التالية وشاهد الغبار يزهر.
