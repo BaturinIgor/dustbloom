@@ -6,6 +6,9 @@ name: TestFlight
 
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-kxotqm]
+    paths: [.github/workflows/testflight.yml, client/project.yml]
 
 permissions:
   contents: read
