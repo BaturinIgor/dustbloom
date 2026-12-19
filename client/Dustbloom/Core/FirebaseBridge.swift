@@ -17,6 +17,7 @@ enum FirebaseBridge {
         guard !isOn, Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil else { return }
         FirebaseApp.configure()
         isOn = true
+        BuildTypeLabel.apply()
         #endif
     }
 
